@@ -6,6 +6,8 @@
 FROM node:22-alpine AS client
 WORKDIR /app/client
 COPY client/package.json client/package-lock.json ./
+# postinstall copies the Stockfish WASM build into public/ with this script.
+COPY scripts/copy-stockfish.js /app/scripts/copy-stockfish.js
 RUN npm ci
 COPY client/ ./
 RUN npm run build
