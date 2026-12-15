@@ -211,7 +211,7 @@ function Review({ review, t }) {
 
       {review.status === 'writing' && !review.text && <p className="text-xs text-slate-400">{t.reviewWriting}</p>}
       {review.text && (
-        <p className="whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
+        <p dir="auto" className="ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
           {review.text}
           {review.status === 'writing' && (
             <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-indigo-300" />

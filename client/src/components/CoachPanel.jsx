@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
 import { QUALITY } from '../lib/i18n.js';
@@ -6,16 +6,20 @@ import { speechSupported } from '../lib/speech.js';
 import AskCoach from './AskCoach.jsx';
 import { useAuthStore } from '../store/authStore.js';
 import { DepthSwitch } from './SettingsMenu.jsx';
+import LinePreview from './LinePreview.jsx';
 
 // Master Kian's notebook: every comment of the game, in order. Stockfish makes
 // the judgments (move quality, best moves, book checks); the notes explain them.
 export default function CoachPanel() {
   const notes = useGameStore((s) => s.notes);
   const streaming = useGameStore((s) => s.coach.streaming);
-  const arrows = useGameStore((s) => s.coach.arrows);
   const mode = useGameStore((s) => s.mode);
   const started = useGameStore((s) => s.started);
   const readNote = useGameStore((s) => s.readNote);
+  const fen = useGameStore((s) => s.fen);
+  const arrowsNote = useGameStore((s) => s.coach.arrowsNote);
+  const toggleNoteArrows = useGameStore((s) => s.toggleNoteArrows);
+  const playerColor = useGameStore((s) => s.playerColor);
   const moveFeedback = useGameStore((s) => s.moveFeedback);
   const setMoveFeedback = useGameStore((s) => s.setMoveFeedback);
   const { t } = useI18n();
@@ -72,14 +76,17 @@ export default function CoachPanel() {
           </p>
         )}
         {notes.map((n) => (
-          <Note key={n.id} note={n} t={t} onRead={readNote} />
+          <Note
+            key={n.id}
+            note={n}
+            t={t}
+            onRead={readNote}
+            canShow={!!n.arrows?.length && !n.streaming && n.fen === fen}
+            shown={arrowsNote === n.id}
+            onToggleArrows={() => toggleNoteArrows(n.id)}
+            orientation={playerColor === 'b' ? 'black' : 'white'}
+          />
         ))}
-        {arrows?.length > 0 && (
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-200 ring-1 ring-indigo-400/20">
-            <span>🎯</span>
-            <span>{t.planChip}</span>
-          </div>
-        )}
       </div>
 
       {/* on-demand questions */}
@@ -101,7 +108,8 @@ const KIND_STYLE = {
   signin: 'border-indigo-400/70',
 };
 
-function Note({ note, t, onRead }) {
+function Note({ note, t, onRead, canShow, shown, onToggleArrows, orientation }) {
+  const [preview, setPreview] = useState(false);
   if (note.kind === 'signin') {
     return (
       <div className="animate-bubble-pop rounded-xl bg-indigo-500/10 p-3 ring-1 ring-indigo-400/25">
@@ -114,7 +122,7 @@ function Note({ note, t, onRead }) {
   }
   if (note.kind === 'question') {
     return (
-      <div className="ms-8 self-end rounded-xl rounded-ee-sm bg-indigo-500/20 px-3 py-2 text-sm text-indigo-50">
+      <div dir="auto" className="ai-text ms-8 self-end rounded-xl rounded-ee-sm bg-indigo-500/20 px-3 py-2 text-sm text-indigo-50">
         {note.text}
       </div>
     );
@@ -148,7 +156,7 @@ function Note({ note, t, onRead }) {
       ) : (
         (note.text || note.streaming) && (
           <p
-            className={`mt-1 whitespace-pre-wrap text-[14px] leading-7 ${
+            dir="auto" className={`mt-1 ai-text whitespace-pre-wrap text-[14px] leading-7 ${
               note.preview ? 'italic text-slate-400' : 'text-slate-100'
             }`}
           >
@@ -159,6 +167,21 @@ function Note({ note, t, onRead }) {
           </p>
         )
       )}
+      {!note.streaming && !note.error && (canShow || note.line) && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {canShow && (
+            <button onClick={onToggleArrows} className={`rounded-lg px-2 py-1 text-[11px] font-bold ring-1 transition ${shown ? 'bg-indigo-500/25 text-indigo-100 ring-indigo-400/40' : 'text-indigo-200 ring-indigo-400/25 hover:bg-indigo-500/10'}`}>
+              🎯 {shown ? t.hidePlan : t.showPlan}
+            </button>
+          )}
+          {note.line && (
+            <button onClick={() => setPreview(!preview)} className={`rounded-lg px-2 py-1 text-[11px] font-bold ring-1 transition ${preview ? 'bg-white/10 text-slate-100 ring-white/20' : 'text-slate-300 ring-white/10 hover:bg-white/5'}`}>
+              ▶ {preview ? t.hidePreview : note.line.from === 'best' ? t.previewBetter : t.previewLine}
+            </button>
+          )}
+        </div>
+      )}
+      {preview && note.line && <LinePreview line={note.line} orientation={orientation} labels={t.previewControls} />}
     </div>
   );
 }

@@ -58,6 +58,8 @@ let preMove = null; // { fen, moverScore, bestUci, pv } — baseline for the nex
 let lastCoachedPly = -Infinity;
 let prevFeatures = null;
 let prevEvalCp = 0;
+let turnEval = null; // { fen, white } eval of the position at the player's turn
+let threatTimer = null;
 let toastSeq = 0;
 let noteSeq = 0;
 let lessonDoneAnnounced = false;
@@ -130,8 +132,8 @@ export const useGameStore = create((set, get) => ({
   // --- hint (best-move arrow shown on demand) ---
   hintArrow: null, // { from, to } | null
 
-  // --- tactical threat warning ("Careful — I can win your knight!") ---
-  threat: null, // { from, to, square, message } | null
+  // --- opponent's threat, shown only when the player asks (Threats button) ---
+  threat: null, // { from, to, square, san, message } | { none: true, message } | null
 
   // --- evaluation / feedback ---
   evalCp: 0,
@@ -142,7 +144,8 @@ export const useGameStore = create((set, get) => ({
   // [{ id, kind: 'move'|'plan'|'opening'|'answer'|'question'|'info', title, quality,
   //    text, streaming, preview, error }]
   notes: [],
-  coach: { arrows: [], streaming: false },
+  // arrows: the plan of ONE note, shown on the board only when the player asks
+  coach: { arrows: [], arrowsNote: null, streaming: false },
 
   // --- post-game review ---
   review: REVIEW_IDLE(),
@@ -231,7 +234,7 @@ export const useGameStore = create((set, get) => ({
       book: course ? bookState(course.id, []) : null,
       bookArrow: null,
       notes,
-      coach: { arrows: [], streaming: false },
+      coach: { arrows: [], arrowsNote: null, streaming: false },
       review: REVIEW_IDLE(),
       progress,
     });
@@ -340,6 +343,10 @@ export const useGameStore = create((set, get) => ({
     if (game.history().length < 2) return; // nothing meaningful to undo yet
     game.undo(); // engine's reply
     game.undo(); // your move
+    // The coach's memory of the position is stale now: start fresh from here.
+    prevFeatures = null;
+    turnEval = null;
+    lastCoachedPly = Math.min(lastCoachedPly, game.history().length);
     set((st) => ({ assist: { ...st.assist, takebacks: st.assist.takebacks + 1 } }));
     const verbose = game.history({ verbose: true });
     const last = verbose.length ? verbose[verbose.length - 1] : null;
@@ -359,7 +366,7 @@ export const useGameStore = create((set, get) => ({
       hintArrow: null,
       threat: null,
       bookArrow: null,
-      coach: { ...st.coach, arrows: [] },
+      coach: { ...st.coach, arrows: [], arrowsNote: null },
       notes: [...st.notes.map(stopNote), infoNote(`↩ ${dict.tookBack}`)],
     }));
     if (get().soundOn) sfx.move();
@@ -371,6 +378,7 @@ export const useGameStore = create((set, get) => ({
     const s = get();
     if (!s.engineReady || s.status !== 'playing' || s.thinking) return;
     if (game.turn() !== s.playerColor) return;
+    if (s.hintArrow) return set({ hintArrow: null });
     set((st) => ({ assist: { ...st.assist, hints: st.assist.hints + 1 } }));
     const fen = game.fen();
     const res = await engine.analyze(fen, { depth: 14, multipv: 1 });
@@ -408,7 +416,7 @@ export const useGameStore = create((set, get) => ({
       hintArrow: null,
       threat: null,
       bookArrow: null,
-      coach: { ...s.coach, arrows: [] },
+      coach: { ...s.coach, arrows: [], arrowsNote: null },
     });
     get()._moveSound(moveResult);
 
@@ -472,7 +480,7 @@ export const useGameStore = create((set, get) => ({
         playedMove: moveResult,
       });
       get()._recordQuality(q);
-      get()._pushToast(q.key);
+      if (q.key !== 'good' || q.isBest) get()._pushToast(q.key);
       if (q.key === 'blunder') get()._botReact('oops', 0.6);
       else if (afterMoverScore?.cp != null && afterMoverScore.cp < -400) get()._botReact('pressure', 0.15);
 
@@ -499,6 +507,7 @@ export const useGameStore = create((set, get) => ({
       const wantsComment =
         bookInfo?.left || (!bookInfo?.followed && s.moveFeedback && s.mode !== 'silent' && worthIt);
       if (wantsComment) {
+        lastCoachedPly = game.history().length;
         get()._commentMove({ prevFen, afterFen, moveResult, q, beforeScore, bestUci, bestPv, after, bookInfo });
       }
 
@@ -577,6 +586,7 @@ export const useGameStore = create((set, get) => ({
     if (myGame !== gameId || game.fen() !== fen) return;
 
     set({ evalCp: analysis.white.cp ?? 0, evalMate: analysis.white.mate });
+    turnEval = { fen, white: analysis.white };
 
     // Cache the baseline for the upcoming player move's quality check.
     preMove = {
@@ -644,9 +654,6 @@ export const useGameStore = create((set, get) => ({
 
     prevFeatures = features;
     prevEvalCp = whiteCp;
-
-    // Look for a concrete tactical threat the opponent could unleash.
-    get()._detectThreat(fen, analysis.white);
   },
 
   _saveLessonDepth(bs) {
@@ -656,58 +663,82 @@ export const useGameStore = create((set, get) => ({
     set({ progress });
   },
 
-  // Detect what the opponent THREATENS if the player does nothing (a "null move"
-  // scan) and, if it's serious, warn with a red arrow + banner.
-  async _detectThreat(fen, whiteScoreNow) {
+  // "What does my opponent threaten?" — only when the player asks (Threats
+  // button). Null-move scan: let the opponent move twice and see what Stockfish
+  // finds. Pressing again hides it. Counts as help (like a hint) for bot stars.
+  async showThreats() {
     const st = get();
-    if (st.mode === 'silent' || st.status !== 'playing') return;
-    if (game.inCheck()) return set({ threat: null }); // player must already respond
-    const nf = nullMoveFen(fen);
-    if (!nf) return set({ threat: null });
+    if (st.threat) return get()._clearThreat();
+    if (!st.engineReady || st.status !== 'playing' || st.thinking) return;
+    if (game.turn() !== st.playerColor) return;
+    const fen = game.fen();
+    const dict = getDict(st.lang);
+    set((s2) => ({ assist: { ...s2.assist, hints: s2.assist.hints + 1 } }));
 
+    const none = (message) => {
+      set({ threat: { none: true, message } });
+      clearTimeout(threatTimer);
+      threatTimer = setTimeout(() => get().threat?.none && set({ threat: null }), 2600);
+    };
+    // In check the threat is already on the board: answer the check first.
+    if (game.inCheck()) return none(dict.threat.inCheck);
+    const nf = nullMoveFen(fen);
+    if (!nf) return none(dict.threat.none);
+
+    let now = turnEval?.fen === fen ? turnEval.white : null;
     let na;
     try {
+      if (!now) now = (await analyzeWhite(fen, { depth: EVAL_DEPTH, multipv: 1 })).white;
       na = await analyzeWhite(nf, { depth: THREAT_DEPTH, multipv: 1 });
     } catch {
       return;
     }
-    // Bail if the position moved on while we were analysing.
-    if (game.fen() !== fen || get().status !== 'playing') return;
+    if (game.fen() !== fen || get().status !== 'playing') return; // position moved on
 
     const top = na.top;
-    if (!top || !top.move) return set({ threat: null });
-
     const playerColor = get().playerColor;
-    const playerNow = playerCpFromWhite(whiteScoreNow, playerColor);
-    const playerAfterNull = playerCpFromWhite(na.white, playerColor);
-    const swing = playerNow - playerAfterNull;
-    const mateThreat = top.mate != null && top.mate > 0; // opponent forces mate
+    const swing = playerCpFromWhite(now, playerColor) - playerCpFromWhite(na.white, playerColor);
+    const mateThreat = top?.mate != null && top.mate > 0; // opponent forces mate
+    if (!top?.move || (!mateThreat && swing < THREAT_CP)) return none(dict.threat.none);
 
-    if (!mateThreat && swing < THREAT_CP) return set({ threat: null });
-
-    // Describe the threatening move.
     const mv = uciToMove(top.move);
     let captured = null;
     let gaveCheck = false;
+    let san = null;
     try {
       const c = new Chess(nf);
       const r = c.move(mv);
       if (r) {
         captured = r.captured || null;
         gaveCheck = c.inCheck();
+        san = r.san;
       }
     } catch {
       /* ignore */
     }
-
-    const dict = getDict(get().lang);
     let message;
     if (mateThreat) message = dict.threat.mate;
     else if (captured) message = dict.threat.capture.replace('{piece}', dict.pieces[captured] || '');
     else if (gaveCheck) message = dict.threat.check;
     else message = dict.threat.general;
+    clearTimeout(threatTimer);
+    set({ threat: { from: mv.from, to: mv.to, square: captured ? mv.to : null, san, message } });
+    if (get().soundOn) sfx.hint();
+  },
 
-    set({ threat: { from: mv.from, to: mv.to, square: captured ? mv.to : null, message } });
+  _clearThreat() {
+    clearTimeout(threatTimer);
+    set({ threat: null });
+  },
+
+  // Show / hide a note's plan arrows on the board (only while that note's
+  // position is still the one on the board).
+  toggleNoteArrows(id) {
+    const st = get();
+    if (st.coach.arrowsNote === id) return set({ coach: { ...st.coach, arrows: [], arrowsNote: null } });
+    const note = st.notes.find((n) => n.id === id);
+    if (!note?.arrows?.length || note.fen !== game.fen()) return;
+    set({ coach: { ...st.coach, arrows: note.arrows, arrowsNote: id } });
   },
 
   // ---------------------------------------------------------------------
@@ -745,8 +776,10 @@ export const useGameStore = create((set, get) => ({
     try {
       const payload = await build();
       if (controller.signal.aborted || myGame !== gameId) throw new Error('aborted');
-      if (arrowsFrom) set((st) => ({ coach: { ...st.coach, arrows: arrowsFrom(payload) } }));
-      const { _arrows, ...body } = payload; // client-only data stays here
+      if (arrowsFrom) patch(() => ({ arrows: arrowsFrom(payload) || [], fen: payload._fen }));
+      // The line the note suggests, for the little preview board.
+      if (payload._line?.moves?.length) patch(() => ({ line: payload._line }));
+      const { _arrows, _fen, _line, ...body } = payload; // client-only data stays here
       await streamCoach(
         { ...body, ...get()._coachContext() },
         (chunk) =>
@@ -808,6 +841,7 @@ export const useGameStore = create((set, get) => ({
       title: label,
       quality: q.key,
       build: async () => ({
+        _line: !q.isBest && pv.length ? { fen: prevFen, moves: pv.slice(0, 6), from: 'best' } : null,
         mode: 'move',
         playerColor: s.playerColor === 'w' ? 'white' : 'black',
         history: historySnapshot,
@@ -894,7 +928,7 @@ export const useGameStore = create((set, get) => ({
       title: title || (userQuestion ? dict.notes.answer : `🎯 ${dict.notes.plan}`),
       // Plan arrows come straight from the engine's best line, so they are
       // inherently tactically validated (it IS the engine's chosen continuation).
-      arrowsFrom: userQuestion ? null : (p) => p._arrows,
+      arrowsFrom: (p) => p._arrows,
       build: async () => {
         const analysis = await analyzeWhite(fen, { depth: COACH_DEPTH[get().depth], multipv: COACH_MULTIPV });
         const lines = analysis.lines.map((l, i) => ({
@@ -905,6 +939,8 @@ export const useGameStore = create((set, get) => ({
         }));
         return {
           _arrows: pvToArrows(fen, analysis.top.pv, 3),
+          _fen: fen,
+          _line: { fen, moves: (analysis.top.pv || []).slice(0, 6), from: 'plan' },
           features: extractFeatures(fen, { lastMoveSan: lastSan(), inCheck: game.inCheck() }),
           engine: {
             evalText: formatEval(analysis.white),
@@ -977,6 +1013,9 @@ export const useGameStore = create((set, get) => ({
       result: { outcome: 'loss', reason: 'resign' },
       thinking: false,
       bookArrow: null,
+      hintArrow: null,
+      threat: null,
+      coach: { ...get().coach, arrows: [], arrowsNote: null },
     });
     get()._afterGame();
   },
@@ -994,7 +1033,15 @@ export const useGameStore = create((set, get) => ({
     } else if (game.isDraw()) {
       reason = 'draw';
     }
-    set({ status: 'over', result: { outcome, reason }, thinking: false, bookArrow: null });
+    set({
+      status: 'over',
+      result: { outcome, reason },
+      thinking: false,
+      bookArrow: null,
+      hintArrow: null,
+      threat: null,
+      coach: { ...get().coach, arrows: [], arrowsNote: null },
+    });
     if (get().soundOn) sfx.gameEnd();
     get()._afterGame();
   },

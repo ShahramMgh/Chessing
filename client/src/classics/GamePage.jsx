@@ -10,6 +10,7 @@ import ChessBoardView from '../components/ui/ChessBoardView.jsx';
 import EvalGraph from '../components/EvalGraph.jsx';
 import { analyseClassic, fullName, loadClassics } from './classicsData.js';
 import { ResultChip } from './parts.jsx';
+import { useMoveSounds } from '../lib/useMoveSounds.js';
 
 // One famous game: replay it, see Stockfish's verdict and Master Kian's story.
 export default function GamePage({ id, s, lang, fmt, t }) {
@@ -88,6 +89,8 @@ export default function GamePage({ id, s, lang, fmt, t }) {
       alive = false;
     };
   }, [game, lang, depth]);
+
+  useMoveSounds(san, ply);
 
   // Step / autoplay / keyboard.
   const go = useCallback((p) => setPly((cur) => Math.max(0, Math.min(last, typeof p === 'function' ? p(cur) : p))), [last]);
@@ -361,12 +364,12 @@ function Professor({ s, fmt, user, state, error, expl, ply, san, progress, onExp
               <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
                 {s.momentHere} · <span dir="ltr">{Math.ceil(ply / 2)}{ply % 2 ? '.' : '…'} {san[ply - 1]}</span>
               </div>
-              <p className="text-sm leading-6 text-slate-100" dir="auto">
+              <p className="ai-text text-sm leading-6 text-slate-100" dir="auto">
                 {momentText}
               </p>
             </div>
           )}
-          <div className="max-h-[360px] overflow-y-auto whitespace-pre-wrap text-[14px] leading-7 text-slate-200" dir="auto">
+          <div className="max-h-[360px] overflow-y-auto ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-200" dir="auto">
             {expl.story}
           </div>
           <p className="text-[11px] text-slate-500">💾 {s.cachedNote}</p>

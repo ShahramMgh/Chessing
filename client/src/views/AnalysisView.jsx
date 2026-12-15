@@ -9,7 +9,9 @@ import { useAuthStore } from '../store/authStore.js';
 import ChessBoardView from '../components/ui/ChessBoardView.jsx';
 import EvalBarView from '../components/ui/EvalBarView.jsx';
 import EvalGraph from '../components/EvalGraph.jsx';
-import { useStrings } from '../lib/strings.js';
+import { useStrings, fmt } from '../lib/strings.js';
+import { REVIEW_STRINGS } from '../analysis/reviewStrings.js';
+import { useMoveSounds } from '../lib/useMoveSounds.js';
 import { PROFILE_STRINGS } from './profile/strings.js';
 import { DepthSwitch } from '../components/SettingsMenu.jsx';
 import { resultLabel } from './OnlineGame.jsx';
@@ -134,15 +136,23 @@ export default function AnalysisView({ kind, id }) {
   const learner = a.meta?.learnerColor;
   const orientation = (learner === 'b') !== flip ? 'black' : 'white';
 
+  const rs = useStrings(REVIEW_STRINGS);
+  // Stepping through the game (moves you play yourself make their own sound).
+  useMoveSounds(a.moves, a.ply, { enabled: a.status === 'ready' && !a.variation && !a.retry });
+  const exploring = !!a.variation || !!a.retry;
   const arrows = useMemo(() => {
-    if (!m || a.variation) return [];
+    if (!m || a.variation || a.retry) return [];
     const out = [];
     if (!m.isBest && m.bestUci) out.push([m.bestUci.slice(0, 2), m.bestUci.slice(2, 4), 'rgba(34,197,94,0.9)']);
     return out;
-  }, [m, a.variation]);
+  }, [m, a.variation, a.retry]);
 
   // Eval shown on the bar: the selected position (or the start).
-  const barCp = a.analysis ? (a.analysis.whiteCurve[a.ply] ?? 0) * 100 : 0;
+  // While exploring, the bar follows Stockfish on the shown position.
+  const live = exploring && a.live && !a.live.loading && a.live.fen === fen ? a.live : null;
+  const barCp = live ? (live.mate != null ? (live.mate > 0 ? 1000 : -1000) : (live.cp ?? 0)) : a.analysis ? (a.analysis.whiteCurve[a.ply] ?? 0) * 100 : 0;
+  const barMate = live?.mate ?? null;
+  const hintMark = a.retry?.hint ? { [a.retry.hint]: { boxShadow: 'inset 0 0 0 4px rgba(56,189,248,0.95)' } } : null;
 
   if (loadError) {
     return (
@@ -172,22 +182,28 @@ export default function AnalysisView({ kind, id }) {
         </div>
 
         <div className="flex items-stretch gap-3" dir="ltr">
-          <EvalBarView cp={barCp} mate={null} flip={orientation === 'black'} t={t} />
+          <EvalBarView cp={barCp} mate={barMate} flip={orientation === 'black'} t={t} />
           <div className="relative min-w-0 flex-1">
-            {a.variation && (
-              <div className="absolute inset-x-2 top-2 z-10 flex items-center justify-between rounded-xl bg-indigo-600/90 px-3 py-1.5 text-xs font-semibold text-white shadow-toast">
-                <span>{t.analysis.lines}</span>
+            {a.variation && !a.retry && (
+              <div className="absolute inset-x-2 top-2 z-10 flex items-center justify-between rounded-xl bg-indigo-600/90 px-3 py-1.5 text-xs font-semibold text-snow shadow-toast">
+                <span>{a.variation.user ? `✏️ ${rs.exploring}` : `🤖 ${rs.engineLine}`}</span>
                 <button onClick={a.exitVariation} className="rounded-md bg-white/20 px-2 py-0.5">
-                  {t.analysis.backToGame}
+                  {rs.backToGame}
                 </button>
               </div>
             )}
-            <ChessBoardView
-              fen={fen}
-              orientation={orientation}
-              arrows={arrows}
-              lastMove={m && !a.variation ? { from: m.from, to: m.to } : null}
-            />
+            <div className={a.retry?.status === 'wrong' ? 'shake' : ''} key={a.retry?.status === 'wrong' ? `w${a.retry.tries}` : 'b'}>
+              <ChessBoardView
+                fen={fen}
+                orientation={orientation}
+                arrows={arrows}
+                lastMove={m && !a.variation && !a.retry ? { from: m.from, to: m.to } : null}
+                interactive={a.status === 'ready'}
+                legalTargets={(sq) => a.legalTargets(sq)}
+                onMove={(from, to) => a.playMove(from, to)}
+                markSquares={hintMark}
+              />
+            </div>
           </div>
         </div>
 
@@ -248,7 +264,13 @@ export default function AnalysisView({ kind, id }) {
 
         {tab === 'moves' ? (
           <>
-            <MoveCard a={a} m={m} t={t} depth={depth} />
+            {a.retry ? (
+              <RetryPanel a={a} t={t} rs={rs} />
+            ) : a.variation ? (
+              <ExplorePanel a={a} t={t} rs={rs} me={me} />
+            ) : (
+              <MoveCard a={a} m={m} t={t} depth={depth} rs={rs} />
+            )}
             <MoveGrid a={a} t={t} />
           </>
         ) : (
@@ -259,9 +281,23 @@ export default function AnalysisView({ kind, id }) {
   );
 }
 
-function MoveCard({ a, m, t, depth }) {
+function MoveCard({ a, m, t, depth, rs }) {
   if (!a.analysis) return null;
-  if (!m) return <div className="panel p-4 text-sm text-slate-400">{t.analysis.pickMove}</div>;
+  const mistakes = a.learnerMistakes();
+  const practice = mistakes.length > 0 && (
+    <button onClick={() => a.startRetry(mistakes[0].ply)} className="btn-ghost w-full py-2 text-xs">
+      🔁 {fmt(rs.practiceAll, { n: mistakes.length })}
+    </button>
+  );
+  if (!m)
+    return (
+      <div className="panel flex flex-col gap-3 p-4 text-sm text-slate-400">
+        <p>{t.analysis.pickMove}</p>
+        <p className="text-xs">♟ {rs.dragHint}</p>
+        {practice}
+      </div>
+    );
+  const canRetry = m.byLearner && ['inaccuracy', 'mistake', 'blunder'].includes(m.quality);
   const q = QUALITY[m.quality];
   const exp = a.explanations[a.ply];
   const deep = a.deepLines[a.ply];
@@ -279,6 +315,13 @@ function MoveCard({ a, m, t, depth }) {
           {m.evalBefore} → {m.evalAfter}
         </span>
       </div>
+
+      {canRetry && (
+        <button onClick={() => a.startRetry(m.ply)} className="mt-3 w-full rounded-xl bg-amber-400/15 py-2 text-sm font-bold text-amber-300 ring-1 ring-amber-400/30 transition hover:bg-amber-400/25">
+          🔁 {rs.retry}
+          {a.retryDone[m.ply] === 'solved' && <span className="ms-1">✓</span>}
+        </button>
+      )}
 
       {!m.isBest && m.bestSan && (
         <div className="mt-3 rounded-xl bg-emerald-500/10 p-3 ring-1 ring-emerald-400/20">
@@ -311,7 +354,7 @@ function MoveCard({ a, m, t, depth }) {
 
       <div className="mt-3">
         {exp?.text ? (
-          <p className="whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
+          <p dir="auto" className="ai-text whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
             <span className="mb-1 block text-xs font-bold text-indigo-300">♞ {t.coachName}</span>
             {exp.text}
             {exp.streaming && <span className="ml-0.5 inline-block h-4 w-1.5 animate-blink rounded-sm bg-indigo-300" />}
@@ -322,6 +365,192 @@ function MoveCard({ a, m, t, depth }) {
           </button>
         )}
         {exp?.error && <p className="mt-2 text-xs text-red-300">{t.coachError}</p>}
+      </div>
+      <p className="mt-3 text-[11px] text-slate-500">♟ {rs.dragHint}</p>
+      {mistakes.length > 1 && <div className="mt-2">{practice}</div>}
+    </div>
+  );
+}
+
+// The line you are exploring: your moves rated by Stockfish, the best moves
+// from the shown position, and the professor on request.
+function ExplorePanel({ a, t, rs, me }) {
+  const v = a.variation;
+  const base = a.analysis.moves.slice(0, v.fromPly - 1);
+  const startNo = v.fromPly; // ply number of the first move of the line
+  const cur = a.currentTry();
+  const j = cur ? a.judgements[cur.key] : null;
+  const exp = cur ? a.explanations[`v:${cur.key}`] : null;
+  const live = a.live;
+  const q = j ? QUALITY[j.key] : null;
+  return (
+    <div className="panel flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between">
+        <span className="panel-label mb-0">{v.user ? `✏️ ${rs.exploring}` : `🤖 ${rs.engineLine}`}</span>
+        <button onClick={a.exitVariation} className="text-xs font-bold text-indigo-300 hover:underline">
+          ← {rs.backToGame}
+        </button>
+      </div>
+
+      {/* the line, clickable */}
+      <div className="flex flex-wrap items-center gap-1 font-mono text-sm" dir="ltr">
+        {base.length > 0 && <span className="text-xs text-slate-500">…</span>}
+        {v.san.map((san, i) => {
+          const ply = startNo + i;
+          const label = ply % 2 === 1 ? `${Math.ceil(ply / 2)}. ${san}` : i === 0 ? `${Math.ceil(ply / 2)}… ${san}` : san;
+          return (
+            <button
+              key={i}
+              onClick={() => a.gotoVariation(i + 1)}
+              className={`rounded-md px-1.5 py-0.5 ${i + 1 === v.index ? 'bg-indigo-500 text-snow' : 'text-slate-200 hover:bg-white/10'}`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* rating of the move just played */}
+      {cur && v.user && (
+        <div className="rounded-xl bg-black/20 p-3 ring-1 ring-white/10">
+          <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{rs.yourMove}</div>
+          {!j ? (
+            <p className="mt-1 text-sm text-slate-400">{rs.checking}</p>
+          ) : (
+            <div className="mt-1 flex flex-wrap items-center gap-2" dir="ltr">
+              <span className="font-mono text-base font-extrabold text-slate-100">{cur.mv.san}</span>
+              <span className="rounded-md px-2 py-0.5 text-xs font-bold" style={{ background: `${q.color}26`, color: q.color }}>
+                {q.emoji} {t.moveQuality[j.key]}
+              </span>
+              <span dir="auto" className="text-xs text-slate-400">
+                {j.isBest || j.mate ? rs.isBest : j.bestSan ? fmt(rs.bestWas, { san: j.bestSan }) : ''}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stockfish from the shown position */}
+      <div>
+        <div className="panel-label flex items-center justify-between">
+          <span>{rs.engineTop}</span>
+          {live && !live.loading && live.fen === a.boardFen() && !live.over && (
+            <span className="fa-num font-mono text-xs text-slate-300">
+              {live.mate != null ? `#${live.mate}` : `${(live.cp ?? 0) >= 0 ? '+' : ''}${((live.cp ?? 0) / 100).toFixed(1)}`}
+            </span>
+          )}
+        </div>
+        {!live || live.loading || live.fen !== a.boardFen() ? (
+          <p className="text-xs text-slate-500">{rs.checking}</p>
+        ) : live.over ? (
+          <p className="text-sm font-bold text-slate-200">{live.over === 'mate' ? rs.mateOnBoard : rs.drawOnBoard}</p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {live.lines.map((l, i) => (
+              <li key={i} className="flex items-center gap-2 rounded-lg bg-black/20 p-1.5" dir="ltr">
+                <span className="fa-num w-12 shrink-0 font-mono text-xs font-bold text-slate-200">{l.evalText}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-slate-400">{l.lineSan.join(' ')}</span>
+                <button onClick={() => a.playLine(l.lineSan)} className="shrink-0 rounded-md bg-white/10 px-2 py-0.5 text-xs font-bold text-slate-200 hover:bg-white/20">
+                  {rs.play}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* professor */}
+      {cur && v.user && (
+        <div>
+          {exp?.text ? (
+            <p dir="auto" className="ai-text whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
+              <span className="mb-1 block text-xs font-bold text-indigo-300">♞ {t.coachName}</span>
+              {exp.text}
+              {exp.streaming && <span className="ml-0.5 inline-block h-4 w-1.5 animate-blink rounded-sm bg-indigo-300" />}
+            </p>
+          ) : me ? (
+            <button onClick={() => a.explainTry()} disabled={exp?.streaming} className="btn-brand w-full">
+              {exp?.streaming ? t.coachThinking : `♞ ${rs.askKian}`}
+            </button>
+          ) : (
+            <p className="text-xs text-slate-500">🎓 {rs.signInToAsk}</p>
+          )}
+          {exp?.error && <p className="mt-2 text-xs text-red-300">{t.coachError}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Retry: back to the position before your mistake; find a better move.
+function RetryPanel({ a, t, rs }) {
+  const r = a.retry;
+  const m = a.analysis.moves[r.ply - 1];
+  const mistakes = a.learnerMistakes();
+  const solved = mistakes.filter((x) => a.retryDone[x.ply] === 'solved').length;
+  const best = m.bestSan;
+  const moveLabel = `${m.moveNumber}${m.color === 'w' ? '.' : '…'} ${m.san}`;
+  const msg =
+    r.status === 'finished'
+      ? rs.finished
+      : r.status === 'checking'
+        ? rs.checking
+        : r.status === 'solved'
+          ? fmt(rs.retrySolved, { san: a.variation?.san?.[0] || '' })
+          : r.status === 'revealed'
+            ? fmt(rs.retryRevealed, { san: best })
+            : r.status === 'wrong'
+              ? r.wrongSan === m.san
+                ? rs.retrySame
+                : fmt(rs.retryWrong, { san: r.wrongSan })
+              : rs.retryPrompt;
+  const tone =
+    r.status === 'solved' || r.status === 'finished'
+      ? 'bg-emerald-500/10 text-emerald-300 ring-emerald-400/30'
+      : r.status === 'wrong'
+        ? 'bg-red-500/10 text-red-300 ring-red-400/30'
+        : 'bg-white/[0.04] text-slate-200 ring-white/10';
+  const done = r.status === 'solved' || r.status === 'revealed' || r.status === 'finished';
+  return (
+    <div className="panel flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between">
+        <span className="panel-label mb-0">🔁 {rs.retryTitle}</span>
+        <span className="fa-num text-[11px] text-slate-500">{fmt(rs.solvedCount, { n: solved, total: mistakes.length })}</span>
+      </div>
+      {r.status !== 'finished' && (
+        <p className="text-sm text-slate-300" dir="auto">
+          {fmt(rs.retryYouPlayed, { san: moveLabel, quality: `${QUALITY[m.quality].emoji} ${t.moveQuality[m.quality]}` })}
+        </p>
+      )}
+      <div className={`rounded-xl p-3 text-sm font-semibold ring-1 ${tone}`} dir="auto">
+        {msg}
+      </div>
+      {r.status === 'solved' && a.variation && (() => {
+        const cur = a.currentTry();
+        const j = cur && a.judgements[cur.key];
+        return j && !j.isBest && j.bestSan ? <p className="text-xs text-slate-400">{fmt(rs.bestWas, { san: j.bestSan })}</p> : null;
+      })()}
+      <div className="flex flex-wrap gap-2">
+        {!done && (
+          <>
+            <button onClick={a.retryHint} disabled={!!r.hint} className="btn-ghost flex-1 py-2 text-xs">
+              💡 {rs.hint}
+            </button>
+            {r.tries >= 1 && (
+              <button onClick={a.retryReveal} className="btn-ghost flex-1 py-2 text-xs">
+                👁 {rs.showSolution}
+              </button>
+            )}
+          </>
+        )}
+        {done && r.status !== 'finished' && (
+          <button onClick={a.nextRetry} className="btn-brand flex-1 py-2 text-sm">
+            {rs.nextMistake} →
+          </button>
+        )}
+        <button onClick={a.exitRetry} className="btn-ghost py-2 text-xs">
+          {rs.exit}
+        </button>
       </div>
     </div>
   );
@@ -469,7 +698,7 @@ function Summary({ a, t }) {
       <div>
         <div className="panel-label">🎓 {t.reviewTitle}</div>
         {a.meta?.review ? (
-          <p className="whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
+          <p dir="auto" className="ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
             {a.meta.review}
             {a.reviewState === 'writing' && <span className="ml-0.5 inline-block h-4 w-1.5 animate-blink rounded-sm bg-indigo-300" />}
           </p>

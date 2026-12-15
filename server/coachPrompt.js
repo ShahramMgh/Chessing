@@ -21,6 +21,9 @@
 import { puzzleForPrompt } from './puzzles.js';
 
 const LANG_NAME = { en: 'English', fr: 'French', fa: 'Persian (Farsi)' };
+// "Plain text" makes the model drop the zero-width non-joiner; ask for it explicitly.
+const FA_ORTHOGRAPHY =
+  ' Use standard Persian orthography with the zero-width non-joiner (U+200C, نیم‌فاصله): می‌کند، نمی‌تواند، مهره‌ها، پیاده‌ی، نیمه‌باز، عقب‌مانده. Keep every chess move in Latin SAN exactly as given, even at the start of a sentence (write Nf5, never نف۵ or اسب f5). Apart from moves, no English words: White is سفید, Black is سیاه.';
 
 const PERSONA = `You are "Master Kian", a grandmaster and professional chess professor giving a
 private lesson. Precise, concrete, economical. No greetings, filler, flattery or hedging.
@@ -32,32 +35,43 @@ Mention a structural feature only if it is listed under "Position"; it describes
 now, so check the engine line before calling a pending recapture a weakness. Call a move a
 capture only if its SAN contains "x". If the data does not support a claim, leave it out.`;
 
+// How to write: ideas in words, not engine dumps. The learner sees the engine line
+// on a preview board next to the note, so the text must explain, not list.
+const STYLE = `STYLE: explain like a teacher at the board. Say in words what each side wants and why:
+which piece improves, which square or weakness is the target, what is prevented, what the plan is.
+Name at most 2-3 key moves in SAN, each with its purpose ("Be3, to support d4 and connect the
+rooks"). Never copy a sequence of engine moves, never write "with the line ...", and never quote
+centipawns or evaluation numbers; say instead "a small edge", "equal", "winning", "a clear mistake".
+The learner can replay the engine line on a small board, so you do not need to spell it out.
+Write every move in Latin SAN as given (Nf5, O-O), in any reply language: never transliterate
+it or use Persian or Arabic digits.`;
+
 const LEVEL = {
   beginner: `LEARNER LEVEL: beginner (under 1000). One idea per comment, in simple words. Name the
 basic principle behind the move (development, centre, king safety, hanging pieces).`,
   club: `LEARNER LEVEL: club player (1000-1599). Focus on concrete plans and tactics. Name a basic
 principle only when it was violated or is the whole point of the move.`,
-  advanced: `LEARNER LEVEL: advanced (1600-1999). Talk in concrete variations from the engine line,
+  advanced: `LEARNER LEVEL: advanced (1600-1999). Talk about the key moves of the engine line,
 piece manoeuvres, pawn-break timing and prophylaxis. No elementary explanations; mention a
 basic principle only in a few words when the learner actually broke it.`,
   expert: `LEARNER LEVEL: expert (2000+). Speak as to a strong peer: compare candidate moves using the
-engine lines, evaluate the structure and long-term imbalances, name the opponent's idea and the
+engine's candidates, evaluate the structure and long-term imbalances, name the opponent's idea and the
 prophylactic answer. Never explain elementary concepts (doubled pawns, development, centre);
 if an elementary error was made, flag it in a few words without teaching it.`,
 };
 
 const TASK = {
   coached: {
-    fast: "TASK: one sentence, max 25 words: the plan for the learner's side, anchored to a concrete feature.",
-    deep: "TASK: 2-3 sentences, max 70 words: the plan, the concrete engine line that carries it out, and the opponent's counterplay to watch.",
+    fast: "TASK: max 2 sentences, 35 words: the plan for the learner's side, anchored to a concrete feature, and the first move that starts it with its purpose.",
+    deep: "TASK: 3 sentences, max 75 words: the plan and why it suits the position; the first 1-2 moves that carry it out, each with its purpose; the opponent's counterplay to watch.",
   },
   ask: {
     fast: 'TASK: answer the question directly in max 2 sentences, 40 words.',
-    deep: 'TASK: answer the question in max 4 sentences, 90 words, citing the engine lines where relevant.',
+    deep: 'TASK: answer the question in max 4 sentences, 90 words, naming the key moves of the engine lines with their purpose.',
   },
   move: {
-    fast: 'TASK: one sentence, max 25 words: verdict, the concrete reason, and the better move if there was one.',
-    deep: "TASK: 2-3 sentences, max 70 words: verdict and reason; if not best, what the better move achieves with its line; the opponent's best reply now.",
+    fast: 'TASK: max 2 sentences, 35 words: what the move does or misses, in plain words; if there was a better move, name it and its purpose.',
+    deep: "TASK: 3 sentences, max 75 words: what the move does or misses; if there was a better move, what it achieves and why; what the opponent now wants and how to meet it.",
   },
   opening: {
     fast: 'TASK: opening lesson, max 2 sentences, 40 words: why the next book move is played (what it develops, controls, prepares or prevents). Do not restate the opening idea unless this is the first lesson move.',
@@ -65,7 +79,7 @@ const TASK = {
   },
   analysis: {
     fast: 'TASK: explain this move of the game in max 2 sentences, 40 words: what it did and, if it was not best, what the best move would have achieved.',
-    deep: 'TASK: explain this move of the game in max 5 sentences, 110 words: the idea behind the played move, its refutation or justification from the engine lines, what the best move achieves and why, and the lesson to keep.',
+    deep: 'TASK: explain this move of the game in max 5 sentences, 110 words: the idea behind the played move, why it works or fails (name only the key reply), what the best move achieves and why, and the lesson to keep.',
   },
   puzzle: {
     fast: 'TASK: explain this tactics puzzle in max 3 sentences, 60 words: what the first move of the solution threatens or exploits, why the opponent cannot escape, and the pattern to remember. Use only the moves of the given solution.',
@@ -104,7 +118,7 @@ export function levelBand(rating) {
 
 export function getSystemPrompt(mode = 'coached', { band = 'club', depth = 'fast' } = {}) {
   const task = (TASK[mode] || TASK.coached)[depth === 'deep' ? 'deep' : 'fast'];
-  return `${PERSONA}\n\n${RULES}\n\n${LEVEL[band] || LEVEL.club}\n\n${task}`;
+  return `${PERSONA}\n\n${RULES}\n\n${STYLE}\n\n${LEVEL[band] || LEVEL.club}\n\n${task}`;
 }
 
 /** Output budget per mode: generous enough never to cut a reply, small enough to cap cost. */
@@ -190,7 +204,7 @@ const recent = (history = [], n = 8) => (history.length ? history.slice(-n).join
  */
 export function buildUserMessage(payload) {
   const { mode = 'coached', language = 'en', depth = 'fast' } = payload;
-  const reply = `Reply in ${LANG_NAME[language] || 'English'}.`;
+  const reply = `Reply in ${LANG_NAME[language] || 'English'}.${language === 'fa' ? FA_ORTHOGRAPHY : ''}`;
   const plies = depth === 'deep' ? 6 : 4;
 
   switch (mode) {
@@ -223,9 +237,12 @@ Position:\n${compactFeatures(features)}`;
 
 function buildMove(p, plies) {
   const { move = {}, features = {}, playerColor = 'white', history = [], opening } = p;
+  const minor = !move.isBest && move.quality === 'good' && (move.cpLoss ?? 0) < 40;
   const better = move.isBest
     ? "It was Stockfish's top choice."
-    : `Stockfish's best: ${move.bestSan || 'n/a'} (${(move.bestLineSan || []).slice(0, plies).join(' ')}).`;
+    : minor
+      ? `A sound move; Stockfish slightly preferred ${move.bestSan || 'n/a'} (${(move.bestLineSan || []).slice(0, plies).join(' ')}). Mention it only if its idea is clearly different, without calling the played move a loss.`
+      : `Stockfish's best: ${move.bestSan || 'n/a'} (${(move.bestLineSan || []).slice(0, plies).join(' ')}).`;
   const book = move.bookMove
     ? `\nLesson on the ${move.lessonName}: the book move was ${move.bookMove}; the learner left the book. Say so.`
     : '';

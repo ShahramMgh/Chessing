@@ -132,7 +132,7 @@ export function ExplainBox({ puzzle, enabled }) {
   return (
     <div className="animate-bubble-pop rounded-xl bg-indigo-500/[0.07] p-3 ring-1 ring-indigo-400/20">
       <div className="mb-1 text-xs font-bold text-indigo-200">♞ Master Kian</div>
-      <p className="whitespace-pre-wrap text-sm leading-6 text-slate-100">
+      <p dir="auto" className="ai-text whitespace-pre-wrap text-sm leading-6 text-slate-100">
         {text || <span className="text-slate-400">{t.explaining}</span>}
         {state === 'streaming' && <span className="ms-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink bg-indigo-300" />}
       </p>

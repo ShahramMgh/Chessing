@@ -52,7 +52,7 @@ export default function ProgressPanel() {
       {progress.homework?.text && (
         <div className="rounded-xl bg-indigo-500/10 p-2.5 ring-1 ring-indigo-400/20">
           <div className="mb-1 text-[11px] font-bold text-indigo-200">📝 {t.homework}</div>
-          <p className="text-xs leading-5 text-slate-300">{progress.homework.text}</p>
+          <p dir="auto" className="ai-text text-xs leading-5 text-slate-300">{progress.homework.text}</p>
         </div>
       )}
     </div>

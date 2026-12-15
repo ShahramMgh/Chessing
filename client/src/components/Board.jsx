@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import ChessBoardView from './ui/ChessBoardView.jsx';
 
-// Training board: the coach's plan arrows (violet), the lesson's next book move
-// (gold), the on-demand hint (green) and the opponent's threat (red).
+// Training board: a note's plan arrows (violet, on request), the lesson's next
+// book move (gold), the hint (green, on request) and the threat (red, on request).
 export default function Board() {
   const fen = useGameStore((s) => s.fen);
   const playerColor = useGameStore((s) => s.playerColor);
@@ -19,7 +19,7 @@ export default function Board() {
     const a = [...(arrows || [])];
     if (bookArrow) a.push([bookArrow.from, bookArrow.to, 'rgba(234, 179, 8, 0.95)']);
     if (hintArrow) a.push([hintArrow.from, hintArrow.to, 'rgba(34, 197, 94, 0.95)']);
-    if (threat) a.push([threat.from, threat.to, 'rgba(239, 68, 68, 0.92)']);
+    if (threat?.from) a.push([threat.from, threat.to, 'rgba(239, 68, 68, 0.92)']);
     return a;
   }, [arrows, bookArrow, hintArrow, threat]);
 
