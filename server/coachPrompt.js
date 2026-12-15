@@ -23,7 +23,7 @@ import { puzzleForPrompt } from './puzzles.js';
 const LANG_NAME = { en: 'English', fr: 'French', fa: 'Persian (Farsi)' };
 // "Plain text" makes the model drop the zero-width non-joiner; ask for it explicitly.
 const FA_ORTHOGRAPHY =
-  ' Use standard Persian orthography with the zero-width non-joiner (U+200C, نیم‌فاصله): می‌کند، نمی‌تواند، مهره‌ها، پیاده‌ی، نیمه‌باز، عقب‌مانده. Keep every chess move in Latin SAN exactly as given, even at the start of a sentence (write Nf5, never نف۵ or اسب f5). Apart from moves, no English words: White is سفید, Black is سیاه.';
+  ' Use standard Persian orthography with the zero-width non-joiner (U+200C, نیم‌فاصله): می‌کند، نمی‌تواند، مهره‌ها، پیاده‌ی، نیمه‌باز، عقب‌مانده. Keep every chess move in Latin SAN exactly as given, even at the start of a sentence (write Nf5, never نف۵ or اسب f5). Apart from moves, no English words: White is سفید, Black is سیاه. Piece names: شاه (king), وزیر (queen, never ملکه), رخ (rook), فیل (bishop, never اسقف: that word is not used in Persian chess), اسب (knight), پیاده (pawn).';
 
 const PERSONA = `You are "Master Kian", a grandmaster and professional chess professor giving a
 private lesson. Precise, concrete, economical. No greetings, filler, flattery or hedging.
