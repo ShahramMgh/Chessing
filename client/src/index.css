@@ -4,6 +4,16 @@
 
 :root {
   color-scheme: dark;
+  /* Defaults (midnight); lib/themes.js overwrites these at startup. */
+  --accent-50: 238 242 255; --accent-100: 224 231 255; --accent-200: 199 210 254; --accent-300: 165 180 252;
+  --accent-400: 129 140 248; --accent-500: 99 102 241; --accent-600: 79 70 229; --accent-700: 67 56 202;
+  --accent-800: 55 48 163; --accent-900: 49 46 129; --accent-950: 30 27 75;
+  --ink-950: 7 10 20; --ink-900: 10 14 26; --ink-800: 15 20 36; --ink-700: 22 28 48; --ink-600: 30 37 64;
+  --glow-1: 99 102 241; --glow-2: 16 185 129; --glow-3: 124 108 240;
+  --slate-50: 248 250 252; --slate-100: 241 245 249; --slate-200: 226 232 240; --slate-300: 203 213 225;
+  --slate-400: 148 163 184; --slate-500: 100 116 139; --slate-600: 71 85 105; --slate-700: 51 65 85;
+  --slate-800: 30 41 59; --slate-900: 15 23 42; --slate-950: 2 6 23;
+  --c-white: 255 255 255;
 }
 
 html,
@@ -14,17 +24,18 @@ body,
 
 body {
   margin: 0;
-  color: #e8ecf6;
+  color: rgb(var(--slate-100));
   font-family: 'Vazirmatn', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  background-color: #070a14;
-  /* Layered ambient glows over a deep navy for a premium, focused feel. */
+  background-color: rgb(var(--ink-950));
+  /* Layered ambient glows in the theme's colours. */
   background-image:
-    radial-gradient(900px 500px at 18% -8%, rgba(99, 102, 241, 0.22), transparent 60%),
-    radial-gradient(760px 480px at 100% 0%, rgba(16, 185, 129, 0.1), transparent 55%),
-    radial-gradient(1000px 700px at 50% 120%, rgba(124, 108, 240, 0.12), transparent 60%);
+    radial-gradient(900px 500px at 18% -8%, rgb(var(--glow-1) / 0.22), transparent 60%),
+    radial-gradient(760px 480px at 100% 0%, rgb(var(--glow-2) / 0.1), transparent 55%),
+    radial-gradient(1000px 700px at 50% 120%, rgb(var(--glow-3) / 0.12), transparent 60%);
   background-attachment: fixed;
+  transition: background-color 0.4s ease;
 }
 
 @layer components {
@@ -44,7 +55,7 @@ body {
   }
 
   .btn-brand {
-    @apply rounded-xl bg-gradient-to-b from-indigo-400 to-indigo-500 px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_20px_-6px_rgba(99,102,241,0.65)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40;
+    @apply rounded-xl bg-gradient-to-b from-indigo-400 to-indigo-500 px-4 py-2.5 text-sm font-bold text-snow shadow-[0_6px_20px_-6px_rgb(var(--accent-500)/0.65)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .btn-ghost {
@@ -68,7 +79,7 @@ input[type='range'] {
   appearance: none;
   height: 6px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #6366f1 var(--range-progress, 40%), rgba(148, 163, 184, 0.25) var(--range-progress, 40%));
+  background: linear-gradient(90deg, rgb(var(--accent-500)) var(--range-progress, 40%), rgba(148, 163, 184, 0.25) var(--range-progress, 40%));
   outline: none;
 }
 input[type='range']::-webkit-slider-thumb {
@@ -78,7 +89,7 @@ input[type='range']::-webkit-slider-thumb {
   width: 18px;
   border-radius: 9999px;
   background: #fff;
-  border: 3px solid #6366f1;
+  border: 3px solid rgb(var(--accent-500));
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
   cursor: pointer;
   transition: transform 0.12s ease;
@@ -91,7 +102,7 @@ input[type='range']::-moz-range-thumb {
   width: 16px;
   border-radius: 9999px;
   background: #fff;
-  border: 3px solid #6366f1;
+  border: 3px solid rgb(var(--accent-500));
   cursor: pointer;
 }
 
@@ -109,5 +120,67 @@ input[type='range']::-moz-range-thumb {
 }
 
 ::selection {
-  background: rgba(99, 102, 241, 0.35);
+  background: rgb(var(--accent-500) / 0.35);
 }
+
+/* --- Effects --- */
+/* Lift cards slightly on hover. */
+.lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px -18px rgb(var(--accent-500) / 0.45);
+}
+/* The king in check pulses red. */
+@keyframes check-pulse {
+  0%, 100% { box-shadow: inset 0 0 18px 6px rgba(239, 68, 68, 0.75); }
+  50% { box-shadow: inset 0 0 28px 12px rgba(239, 68, 68, 0.95); }
+}
+.square-check {
+  animation: check-pulse 1.2s ease-in-out infinite;
+}
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.pop-in { animation: pop-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+.shake { animation: shake 0.45s both; }
+/* Users who turn animations off (or ask the OS for less motion) get none. */
+html[data-motion='off'] *, html[data-motion='off'] *::before, html[data-motion='off'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* --- Light schemes (Light, Paper) --- */
+/* Pale tinted text (emerald-300 etc.) is made for dark panels: use deeper shades. */
+html[data-scheme='light'] .text-emerald-200, html[data-scheme='light'] .text-emerald-300 { color: #047857; }
+html[data-scheme='light'] .text-amber-200, html[data-scheme='light'] .text-amber-300 { color: #b45309; }
+html[data-scheme='light'] .text-rose-200, html[data-scheme='light'] .text-rose-300 { color: #be123c; }
+html[data-scheme='light'] .text-sky-300, html[data-scheme='light'] .text-cyan-300 { color: #0369a1; }
+html[data-scheme='light'] .text-indigo-100, html[data-scheme='light'] .text-indigo-200,
+html[data-scheme='light'] .text-indigo-300, html[data-scheme='light'] .text-indigo-50 { color: rgb(var(--accent-700)); }
+html[data-scheme='light'] .text-emerald-50, html[data-scheme='light'] .text-amber-50 { color: rgb(var(--slate-100)); }
+/* Gradient headline text (white -> pale accent) becomes solid ink. */
+html[data-scheme='light'] .bg-clip-text { background-image: none; color: rgb(var(--c-white)); }
+/* Softer shadows on light panels. */
+html[data-scheme='light'] .panel { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 30px -18px rgba(15, 23, 42, 0.25); }
+html[data-scheme='light'] ::selection { background: rgb(var(--accent-300) / 0.5); }
+/* Paper: a faint fibre grain over the page. */
+html[data-texture='paper'] body {
+  background-image:
+    radial-gradient(900px 500px at 18% -8%, rgb(var(--glow-1) / 0.25), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html[data-texture='paper'] .panel { backdrop-filter: none; }

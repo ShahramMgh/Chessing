@@ -9,6 +9,33 @@ the code and comments are in English.
 
 ![ChessMentor — playing with Master Kian, plan arrows on the board](docs/screenshot.png)
 
+- **Stockfish decides, the professor explains.** Every judgment (evaluation, best move,
+  move quality, threats, the opponent's moves) comes from Stockfish or the opening book;
+  the LLM only puts those findings into words, like a grandmaster teacher would.
+- **Opening lessons** — pick one of 13 openings (6 for White, 7 for Black, beginner to
+  advanced). A gold arrow shows the next book move and the professor explains *why* it is
+  played; your Stockfish sparring partner follows the book line, and the professor tells you
+  the moment you (or the line) leave the book. Openings are also **recognised by name** in
+  free games (86 named lines, ECO codes). Lines are validated with `node scripts/check-openings.mjs`.
+- **Move-by-move feedback** (toggle) — a short GM-style verdict on every move you play: what
+  Stockfish thinks of it, the better move if there was one, and the principle behind it.
+- **Post-game review** — Stockfish analyses every position of the finished game, lists the
+  key moments, and the professor writes a structured review ending with **homework**.
+- **Progress** — games, openings studied (how deep into each book line) and your latest
+  homework are remembered in the browser; the professor reminds you of the homework next game.
+- **Two coaching depths** — ⚡ *Fast* (short comments, only on mistakes and key moments) and
+  🔬 *In-depth* (every move, deeper engine lines, longer reviews). Switch any time.
+- **Adapts to your level** — your Elo when signed in, otherwise a level you pick in ⚙️ Settings.
+  Beginners get principles; 2000+ players get concrete lines and prophylaxis, never textbook basics.
+- **Analysis board** — step through any finished game (training or online): eval graph, Stockfish's
+  best move and lines for every position, engine-line preview on the board, "next mistake", and an
+  explanation of any move from the professor on request.
+- **Accounts & online play** — sign up, create or accept challenges (3+2 … 30+0 or no clock,
+  rated or casual), play live with server-side clocks, draw offers, resign/abort. **Engine, hints
+  and coach are off during online games** (the server refuses AI help to a player mid-game);
+  afterwards both players can open the game on the analysis board.
+- **Elo ratings** — start at 1200, FIDE-style K-factor (40 for the first 30 games, then 20; 10 at
+  2400+), leaderboard, per-player record and peak rating.
 - **Instant, engine-only feedback** on every move: an animated eval bar and move-quality
   badges (✨ Brilliant / 👍 Good / ⚠️ Inaccuracy / ❗ Mistake / 💥 Blunder).
 - **Concise strategic coaching at key moments** — a short, to-the-point plan (LLM-powered,
@@ -80,14 +107,80 @@ Express backend on port 3001, so there is no CORS to configure.
 
 ---
 
+## Platform
+
+- **Puzzles**: about 14,000 rated tactics from the Lichess puzzle database (CC0). Five modes: rated (adaptive, with your own puzzle rating), by theme, Streak, 3-minute Rush, and a daily puzzle. The professor explains any solution.
+- **Learn**: 17 short lessons in three tracks (tactics, mating patterns, endgames), in English, French and Persian. Each lesson ends with three real positions to solve.
+- **Profile**: rating and puzzle-rating history, wins/draws/losses, results by colour and time control, accuracy per game and per phase (opening, middlegame, endgame), move quality, an openings table, puzzle-theme mastery, an activity calendar, automatic strengths and weaknesses, and recent games. You can also set an avatar, bio and country.
+- **Game report** on the analysis board: accuracy for both players, move-quality counts and accuracy by phase.
+- **Rankings**: game and puzzle leaderboards, a podium, and rank tiers from Pawn to Grandmaster.
+- **Appearance**: 7 interface themes, 9 boards, 7 piece sets (Lichess sets under GPL, Apache, MIT and CC BY licences, see `client/public/pieces/LICENSES.md`), 4 synthesized sound packs, animation and coordinate toggles, and confetti.
+
+## Deployment (VPS, auto-deploy from GitHub)
+
+The app runs as one Docker container (`Dockerfile`: builds the client, then runs the server, which serves both). On the VPS:
+
+```
+~/chessmentor/
+  repo/              git clone of this repository (main)
+  .env               secrets: DEEPINFRA_API_KEY=... (chmod 600, never in git)
+  nginx-chess.conf   copy of deploy/nginx-chess.conf, mounted into the shared nginx
+  backups/           a database snapshot before every deploy (last 20 kept)
+  deploy.log
+```
+
+- **Auto-deploy**: cron runs `deploy/deploy.sh` every minute. When GitHub's `main` has a new commit, it backs up the database, rebuilds the image and restarts the container (`docker compose -f deploy/docker-compose.yml -p chessmentor up -d --build`). So a `git push` to `main` goes live within about 1–3 minutes. To force a redeploy: `~/chessmentor/repo/deploy/deploy.sh --force`.
+- **Networking**: the container joins the existing `chatboxds_web` Docker network. The shared `hooshang-nginx` proxies `chess.satrap.cloud` to `chessmentor:3001`. Cloudflare sits in front (SSL mode "Full").
+- **Data**: SQLite in the `chessmentor_chessmentor-data` Docker volume. It survives rebuilds.
+- **Secrets**: the DeepInfra key exists only in `~/chessmentor/.env` on the VPS (owner-only) and in your local `server/.env`. Both are git-ignored and excluded from the Docker build context (`.dockerignore`). The key is passed to the container as an environment variable and never reaches the browser: the client talks only to `/api/coach`. Rotate it in the DeepInfra dashboard if it ever leaks, then edit `~/chessmentor/.env` and run `deploy.sh --force`.
+
+## Accounts, online play & data
+
+Everything is stored in SQLite via Node's built-in `node:sqlite` at `server/data/chessmentor.db`
+(git-ignored; override with `DB_PATH`). Passwords are hashed with scrypt; sessions are random tokens in
+an httpOnly, SameSite cookie (only their hash is stored); mutating requests must be JSON (CSRF guard);
+logins are rate-limited. The server validates every online move with chess.js and runs the clocks.
+
+To play against someone else, they must reach your server: on the same network run the client with
+`npm run dev --prefix client -- --host`, or deploy (`npm run build` then `NODE_ENV=production npm start`
+serves the built client from the backend; put it behind HTTPS).
+
+## Token usage
+
+Measured per AI call (input / output tokens), before → now:
+
+| call | before | Fast, club level | In-depth, expert |
+|---|---|---|---|
+| move comment | 1049 / 47 | 417 / 36 | 473 / 85 |
+| key-moment plan | 1034 / 49 | 443 / 27 | 505 / 79 |
+| opening step | 1044 / 52 | 435 / 39 | 472 / 103 |
+| post-game review | 1409 / 230 | 928 / 126 | 1026 / 288 |
+
+How: position features are sent as a compact summary of only what is true (instead of raw JSON),
+the system prompt is short and stable (provider prefix cache), Fast mode skips the AI for good moves and
+routine check-ins, opening-lesson steps and analysis-board explanations are cached in the database
+(repeats cost nothing), and online-game reviews are written only on request.
+Live counters: `GET /api/usage`.
+
 ## Coach providers
 
 Selection order (first match wins), all via `server/.env`:
 
-1. `COACH_PROVIDER` set explicitly (`anthropic` | `local`)
-2. `ANTHROPIC_API_KEY` present → **anthropic**
-3. `OPENAI_BASE_URL` present → **local**
-4. otherwise the coach is **offline** (game still fully playable)
+1. `COACH_PROVIDER` set explicitly (`deepinfra` | `anthropic` | `local`)
+2. `DEEPINFRA_API_KEY` present → **deepinfra**
+3. `ANTHROPIC_API_KEY` present → **anthropic**
+4. `OPENAI_BASE_URL` present → **local**
+5. otherwise the coach is **offline** (game still fully playable)
+
+### Option 0 — DeepInfra (default: DeepSeek V4.1 Flash)
+
+Fast (~1–2 s) and cheap enough for per-move feedback.
+
+```dotenv
+# server/.env
+DEEPINFRA_API_KEY=...
+# DEEPINFRA_MODEL=deepseek-ai/DeepSeek-V4.1-Flash
+```
 
 ### Option A — Anthropic Claude (production)
 
@@ -230,7 +323,7 @@ Key ideas:
 ├── scripts/copy-stockfish.js # copies the WASM engine into client/public/
 ├── server/
 │   ├── index.js              # Express app + streaming /api/coach
-│   ├── providers.js          # Anthropic | local (OpenAI-compatible) provider abstraction
+│   ├── providers.js          # DeepInfra | Anthropic | local (OpenAI-compatible) providers
 │   └── coachPrompt.js        # coach persona + prompt builder  (tune personality here)
 └── client/
     └── src/

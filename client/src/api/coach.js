@@ -16,6 +16,14 @@ export async function streamCoach(payload, onChunk, signal) {
     signal,
   });
 
+  // 403 = fair play: the server explains (in the learner's language) why the
+  // coach is unavailable during an online game. Show that message as the answer.
+  // 401 = guests: the professor is for signed-in players (message says so).
+  if (resp.status === 403 || resp.status === 401) {
+    const msg = await resp.text();
+    onChunk('\u0002' + msg);
+    return msg;
+  }
   if (!resp.ok || !resp.body) {
     throw new Error(`coach request failed: ${resp.status}`);
   }

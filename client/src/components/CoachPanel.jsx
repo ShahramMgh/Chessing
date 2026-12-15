@@ -1,28 +1,42 @@
+import { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
+import { QUALITY } from '../lib/i18n.js';
 import { speechSupported } from '../lib/speech.js';
 import AskCoach from './AskCoach.jsx';
+import { useAuthStore } from '../store/authStore.js';
+import { DepthSwitch } from './SettingsMenu.jsx';
 
-// Master Kian — the coach avatar + speech bubble. Streams the explanation
-// token-by-token and shows the "plan" chip when board arrows are active.
+// Master Kian's notebook: every comment of the game, in order. Stockfish makes
+// the judgments (move quality, best moves, book checks); the notes explain them.
 export default function CoachPanel() {
-  const coach = useGameStore((s) => s.coach);
+  const notes = useGameStore((s) => s.notes);
+  const streaming = useGameStore((s) => s.coach.streaming);
+  const arrows = useGameStore((s) => s.coach.arrows);
   const mode = useGameStore((s) => s.mode);
   const started = useGameStore((s) => s.started);
-  const replayCoach = useGameStore((s) => s.replayCoach);
+  const readNote = useGameStore((s) => s.readNote);
+  const moveFeedback = useGameStore((s) => s.moveFeedback);
+  const setMoveFeedback = useGameStore((s) => s.setMoveFeedback);
   const { t } = useI18n();
+  const scroller = useRef(null);
 
-  const bubbleText = coach.text || (mode === 'silent' ? '' : t.coachIntro);
+  // Follow the newest note (and its streaming text).
+  const lastText = notes.length ? notes[notes.length - 1].text : '';
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [notes.length, lastText]);
 
   return (
     <div className="panel flex flex-col p-4">
       {/* header */}
       <div className="mb-3 flex items-center gap-3">
-        <Avatar speaking={coach.streaming} />
+        <Avatar speaking={streaming} />
         <div className="min-w-0 flex-1">
           <div className="font-extrabold text-slate-100">{t.coachName}</div>
           <div className="text-xs text-slate-400">
-            {coach.streaming ? (
+            {streaming ? (
               <span className="inline-flex items-center gap-1 text-indigo-300">
                 <TypingDots /> {t.coachThinking}
               </span>
@@ -31,51 +45,119 @@ export default function CoachPanel() {
             )}
           </div>
         </div>
-        {speechSupported() && coach.text && !coach.preview && (
+      </div>
+
+      {/* how much the professor says */}
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <DepthSwitch compact />
+        <button
+          onClick={() => setMoveFeedback(!moveFeedback)}
+          title={t.moveFeedbackHint}
+          className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-bold ring-1 transition ${
+            moveFeedback ? 'bg-indigo-500/20 text-indigo-100 ring-indigo-400/40' : 'text-slate-400 ring-white/10 hover:bg-white/5'
+          }`}
+        >
+          {moveFeedback ? '💬' : '🔕'} {t.moveFeedback}
+        </button>
+      </div>
+
+      {/* notebook */}
+      <div
+        ref={scroller}
+        className="thin-scroll flex max-h-[calc(100vh-290px)] min-h-[160px] flex-col gap-2 overflow-y-auto rounded-2xl bg-ink-900/90 p-3 ring-1 ring-white/10"
+      >
+        {notes.length === 0 && (
+          <p className="p-1 text-[14px] leading-7 text-slate-300">
+            {mode === 'silent' ? t.silentModeMessage : t.notebookEmpty}
+          </p>
+        )}
+        {notes.map((n) => (
+          <Note key={n.id} note={n} t={t} onRead={readNote} />
+        ))}
+        {arrows?.length > 0 && (
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-200 ring-1 ring-indigo-400/20">
+            <span>🎯</span>
+            <span>{t.planChip}</span>
+          </div>
+        )}
+      </div>
+
+      {/* on-demand questions */}
+      {started && mode !== 'silent' && (
+        <div className="mt-3">
+          <AskCoach />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const KIND_STYLE = {
+  move: 'border-slate-500/40',
+  plan: 'border-indigo-400/70',
+  opening: 'border-amber-400/80',
+  answer: 'border-emerald-400/70',
+  info: 'border-white/10',
+  signin: 'border-indigo-400/70',
+};
+
+function Note({ note, t, onRead }) {
+  if (note.kind === 'signin') {
+    return (
+      <div className="animate-bubble-pop rounded-xl bg-indigo-500/10 p-3 ring-1 ring-indigo-400/25">
+        <p className="text-sm leading-6 text-slate-200">🎓 {note.text}</p>
+        <button onClick={() => useAuthStore.getState().openModal('register')} className="btn-brand mt-2 px-3 py-1.5 text-xs">
+          {t.signIn}
+        </button>
+      </div>
+    );
+  }
+  if (note.kind === 'question') {
+    return (
+      <div className="ms-8 self-end rounded-xl rounded-ee-sm bg-indigo-500/20 px-3 py-2 text-sm text-indigo-50">
+        {note.text}
+      </div>
+    );
+  }
+
+  const q = note.quality ? QUALITY[note.quality] : null;
+  return (
+    <div className={`animate-bubble-pop border-s-2 ps-3 ${KIND_STYLE[note.kind] || KIND_STYLE.info}`}>
+      <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
+        {note.kind === 'opening' && <span className="text-amber-300">📖</span>}
+        <span dir="ltr" className={note.kind === 'info' ? 'text-slate-400' : 'text-slate-200'}>
+          {note.title}
+        </span>
+        {q && (
+          <span className="rounded-md px-1.5 py-0.5 text-[10px]" style={{ background: `${q.color}26`, color: q.color }}>
+            {q.emoji} {t.moveQuality[note.quality]}
+          </span>
+        )}
+        {speechSupported() && note.text && !note.streaming && note.kind !== 'info' && (
           <button
-            onClick={replayCoach}
+            onClick={() => onRead(note.id)}
             title={t.listen}
-            className="shrink-0 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-sm text-slate-300 transition hover:bg-white/10"
+            className="ms-auto rounded px-1 text-sm opacity-50 transition hover:opacity-100"
           >
             🔊
           </button>
         )}
       </div>
-
-      {/* speech bubble */}
-      <div className="relative">
-        <div className="absolute -top-2 h-4 w-4 rotate-45 rounded-sm bg-ink-900/90 ring-1 ring-white/10 ltr:left-5 rtl:right-5" />
-        <div className="animate-bubble-pop relative max-h-[320px] min-h-[104px] overflow-y-auto thin-scroll rounded-2xl bg-ink-900/90 p-4 text-[15px] leading-[1.9] text-slate-100 ring-1 ring-white/10">
-          {mode === 'silent' && !coach.text ? (
-            <p className="text-slate-400">{t.silentModeMessage}</p>
-          ) : coach.error ? (
-            <p className="text-red-300">{coach.error}</p>
-          ) : (
-            <p className={`whitespace-pre-wrap ${coach.preview ? 'italic text-slate-400' : ''}`}>
-              {coach.preview && (
-                <span className="mb-1 block text-xs not-italic text-indigo-300/80">💭 {t.coachThinking}</span>
-              )}
-              {bubbleText}
-              {coach.streaming && (
-                <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-indigo-300" />
-              )}
-            </p>
-          )}
-
-          {coach.arrows?.length > 0 && (
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-200 ring-1 ring-indigo-400/20">
-              <span>🎯</span>
-              <span>{t.planChip}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* on-demand chat (coached & ask modes) */}
-      {started && mode !== 'silent' && (
-        <div className="mt-3">
-          <AskCoach />
-        </div>
+      {note.error ? (
+        <p className="mt-1 text-sm text-red-300">{note.error}</p>
+      ) : (
+        (note.text || note.streaming) && (
+          <p
+            className={`mt-1 whitespace-pre-wrap text-[14px] leading-7 ${
+              note.preview ? 'italic text-slate-400' : 'text-slate-100'
+            }`}
+          >
+            {note.text}
+            {note.streaming && (
+              <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-indigo-300" />
+            )}
+          </p>
+        )
       )}
     </div>
   );

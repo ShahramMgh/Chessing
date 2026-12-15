@@ -15,7 +15,7 @@ export default function LanguageToggle() {
           title={LANG_META[code].name}
           className={`rounded-full px-2.5 py-1 text-xs font-bold transition ${
             lang === code
-              ? 'bg-gradient-to-b from-indigo-400 to-indigo-500 text-white shadow'
+              ? 'bg-gradient-to-b from-indigo-400 to-indigo-500 text-snow shadow'
               : 'text-slate-300 hover:bg-white/5'
           }`}
         >

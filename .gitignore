@@ -27,3 +27,6 @@ npm-debug.log*
 
 # local Claude Code harness settings
 .claude/settings.local.json
+
+# local database (accounts, games, AI answer cache)
+server/data/

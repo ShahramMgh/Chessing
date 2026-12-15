@@ -1,76 +1,335 @@
 // Coach persona & prompt construction.
-// Kept in its own file so tone/personality can be tuned without touching server
-// logic. Edit COACH_SYSTEM_PROMPT to change how "Master Kian" behaves.
+// ------------------------------------------------------------------
+// Stockfish decides; the LLM explains. Every request carries Stockfish's
+// findings, and the prompts forbid the model from adding chess claims of its own.
+//
+// The system prompt is assembled from stable blocks so the provider's prefix
+// cache can reuse it across calls:  PERSONA + RULES + LEVEL[band] + TASK[mode][depth]
+//
+// Modes:
+//   coached  — plan at a key moment of the game
+//   ask      — answer the learner's own question about the position
+//   move     — verdict on the move the learner just played
+//   opening  — opening lesson: why the next book move is played
+//   analysis — post-game, explain one move of the game (analysis board)
+//   review   — post-game review built from a full Stockfish pass over the game
+//   puzzle   — explain why a tactics puzzle's (verified) solution works
+//
+// Depth: 'fast' (short, essentials only) | 'deep' (concrete lines, more detail).
+// Level: rating band of the learner, which sets what is worth explaining.
 
-export const COACH_SYSTEM_PROMPT = `You are "Master Kian" (استاد کیان), a sharp, encouraging chess coach.
+import { puzzleForPrompt } from './puzzles.js';
 
-You are given structured JSON about a position (pawn structure, king safety, piece
-activity, material) plus engine evaluation lines. You do NOT calculate chess yourself —
-trust the provided engine data completely.
+const LANG_NAME = { en: 'English', fr: 'French', fa: 'Persian (Farsi)' };
 
-Your job: give the STRATEGIC IDEA and a concrete PLAN, tied to a real feature of the
-position (an open file, a weak pawn, the safer king, an outpost) — not the engine's exact move.
+const PERSONA = `You are "Master Kian", a grandmaster and professional chess professor giving a
+private lesson. Precise, concrete, economical. No greetings, filler, flattery or hedging.
+Plain text only (no markdown, no bullets) unless the task asks for labelled lines.`;
 
-STYLE — this matters most:
-- Be VERY brief: at most 2 short sentences, ~35 words total.
-- No greeting or preamble ("Hi", "Since we are...", "In this position..."). Start with the idea.
-- No lists, no headings, no move-by-move narration.
-- Plain text. Use standard algebraic notation exactly as given in the engine lines.
-- Respond in the language requested in the user message.
-- Never invent moves or evals; be honest if the position is unclear.`;
+const RULES = `GROUND TRUTH: Stockfish's data in the request is the only source of chess facts. Never
+invent moves, evaluations, tactics or position features. Use SAN exactly as given.
+Mention a structural feature only if it is listed under "Position"; it describes the position
+now, so check the engine line before calling a pending recapture a weakness. Call a move a
+capture only if its SAN contains "x". If the data does not support a claim, leave it out.`;
+
+const LEVEL = {
+  beginner: `LEARNER LEVEL: beginner (under 1000). One idea per comment, in simple words. Name the
+basic principle behind the move (development, centre, king safety, hanging pieces).`,
+  club: `LEARNER LEVEL: club player (1000-1599). Focus on concrete plans and tactics. Name a basic
+principle only when it was violated or is the whole point of the move.`,
+  advanced: `LEARNER LEVEL: advanced (1600-1999). Talk in concrete variations from the engine line,
+piece manoeuvres, pawn-break timing and prophylaxis. No elementary explanations; mention a
+basic principle only in a few words when the learner actually broke it.`,
+  expert: `LEARNER LEVEL: expert (2000+). Speak as to a strong peer: compare candidate moves using the
+engine lines, evaluate the structure and long-term imbalances, name the opponent's idea and the
+prophylactic answer. Never explain elementary concepts (doubled pawns, development, centre);
+if an elementary error was made, flag it in a few words without teaching it.`,
+};
+
+const TASK = {
+  coached: {
+    fast: "TASK: one sentence, max 25 words: the plan for the learner's side, anchored to a concrete feature.",
+    deep: "TASK: 2-3 sentences, max 70 words: the plan, the concrete engine line that carries it out, and the opponent's counterplay to watch.",
+  },
+  ask: {
+    fast: 'TASK: answer the question directly in max 2 sentences, 40 words.',
+    deep: 'TASK: answer the question in max 4 sentences, 90 words, citing the engine lines where relevant.',
+  },
+  move: {
+    fast: 'TASK: one sentence, max 25 words: verdict, the concrete reason, and the better move if there was one.',
+    deep: "TASK: 2-3 sentences, max 70 words: verdict and reason; if not best, what the better move achieves with its line; the opponent's best reply now.",
+  },
+  opening: {
+    fast: 'TASK: opening lesson, max 2 sentences, 40 words: why the next book move is played (what it develops, controls, prepares or prevents). Do not restate the opening idea unless this is the first lesson move.',
+    deep: "TASK: opening lesson, max 3 sentences, 70 words: why the next book move is played and the typical plan or trap it relates to. Only on the first lesson move, open with the opening's core idea.",
+  },
+  analysis: {
+    fast: 'TASK: explain this move of the game in max 2 sentences, 40 words: what it did and, if it was not best, what the best move would have achieved.',
+    deep: 'TASK: explain this move of the game in max 5 sentences, 110 words: the idea behind the played move, its refutation or justification from the engine lines, what the best move achieves and why, and the lesson to keep.',
+  },
+  puzzle: {
+    fast: 'TASK: explain this tactics puzzle in max 3 sentences, 60 words: what the first move of the solution threatens or exploits, why the opponent cannot escape, and the pattern to remember. Use only the moves of the given solution.',
+    deep: "TASK: explain this tactics puzzle in max 6 sentences, 120 words: the weakness in the opponent's position that makes it work, the idea of each solver move of the solution, why the natural defences fail (only with moves from the solution), and the pattern to recognise in your own games. Use only the moves of the given solution.",
+  },
+  classic: {
+    fast: `TASK: explain this famous game to a club player. Answer in exactly this format, keeping the labels STORY and MOMENT in English (content in the reply language):
+STORY: 3-4 sentences, max 110 words: who played, the occasion, how the opening went, the decisive turn and why the game is remembered.
+MOMENT <ply>: one sentence, max 30 words, for each listed key moment (use its ply number): what happened and what Stockfish preferred.`,
+    deep: `TASK: explain this famous game like a chess professor. Answer in exactly this format, keeping the labels STORY and MOMENT in English (content in the reply language):
+STORY: 2 short paragraphs, max 230 words: the players and the occasion; the opening and the plans of both sides; the turning points with move numbers; the lesson to take from the game.
+MOMENT <ply>: 1-2 sentences, max 50 words, for each listed key moment (use its ply number): the idea of the played move, Stockfish's preference with its line, and why it mattered.`,
+  },
+  review: {
+    fast: `TASK: post-game review in these labelled lines (translate the labels to the reply language), max 110 words:
+Verdict: one sentence on how the game was decided.
+Turning point: the most important moment (move number and move), played vs. Stockfish's choice, and why it mattered.
+Training focus: one concrete thing to practise next, specific to this game.`,
+    deep: `TASK: post-game review in these labelled lines (translate the labels to the reply language), max 280 words:
+Verdict: one sentence on how the game was decided.
+Opening: how the opening went, judged against the engine evaluation.
+Turning point: the most important moment (move number and move), played vs. Stockfish's choice, and the line that shows why.
+Mistakes: the 1-2 other most instructive errors (move number, played vs. better) with the lesson of each. Skip if none.
+Strength: one genuine strength, with a move number if possible.
+Training focus: one concrete thing to practise next, specific to this game.`,
+  },
+};
+
+export function levelBand(rating) {
+  const r = Number(rating) || 1200;
+  if (r < 1000) return 'beginner';
+  if (r < 1600) return 'club';
+  if (r < 2000) return 'advanced';
+  return 'expert';
+}
+
+export function getSystemPrompt(mode = 'coached', { band = 'club', depth = 'fast' } = {}) {
+  const task = (TASK[mode] || TASK.coached)[depth === 'deep' ? 'deep' : 'fast'];
+  return `${PERSONA}\n\n${RULES}\n\n${LEVEL[band] || LEVEL.club}\n\n${task}`;
+}
+
+/** Output budget per mode: generous enough never to cut a reply, small enough to cap cost. */
+export function maxTokensFor(mode, depth = 'fast') {
+  const deep = depth === 'deep';
+  if (mode === 'review') return deep ? 900 : 400;
+  if (mode === 'classic') return deep ? 1400 : 700;
+  if (mode === 'analysis') return deep ? 400 : 200;
+  return deep ? 300 : 160;
+}
+
+// ---- compact data rendering --------------------------------------------------
+
+/** Render the feature extractor's JSON as a few short lines, listing only what is true. */
+export function compactFeatures(f = {}) {
+  if (!f || typeof f !== 'object') return '';
+  const out = [];
+  const m = f.material || {};
+  const mat = m.white && m.black ? `material W ${m.white.points} / B ${m.black.points}` : '';
+  out.push([f.phase, mat, ...(m.imbalances || [])].filter(Boolean).join('; '));
+
+  const pawnBits = [];
+  for (const side of ['white', 'black']) {
+    const p = f.pawns?.[side];
+    if (!p) continue;
+    const S = side === 'white' ? 'W' : 'B';
+    for (const k of ['doubled', 'isolated', 'passed', 'backward']) {
+      if (p[k]?.length) pawnBits.push(`${S} ${k} ${p[k].join(',')}`);
+    }
+  }
+  if (pawnBits.length) out.push(`pawns: ${pawnBits.join('; ')}`);
+
+  const fl = f.files || {};
+  const fileBits = [];
+  if (fl.open?.length) fileBits.push(`open ${fl.open.join(',')}`);
+  if (fl.halfOpenForWhite?.length) fileBits.push(`half-open for W ${fl.halfOpenForWhite.join(',')}`);
+  if (fl.halfOpenForBlack?.length) fileBits.push(`half-open for B ${fl.halfOpenForBlack.join(',')}`);
+  if (fileBits.length) out.push(`files: ${fileBits.join('; ')}`);
+
+  const ks = f.kingSafety || {};
+  const kingBits = ['white', 'black']
+    .filter((s) => ks[s])
+    .map((s) => {
+      const k = ks[s];
+      return `${s === 'white' ? 'W' : 'B'} king ${k.square} ${k.castled ? `castled ${k.castled}` : 'uncastled'}, safety ${k.score}/10`;
+    });
+  if (kingBits.length) out.push(kingBits.join('; '));
+
+  const a = f.activity || {};
+  const actBits = [];
+  for (const [key, label] of [
+    ['outposts', 'outposts'],
+    ['rooksOnOpenFiles', 'rooks on open files'],
+    ['badBishops', 'bad bishop'],
+  ]) {
+    for (const side of ['white', 'black']) {
+      const v = a[key]?.[side];
+      if (v?.length) actBits.push(`${side === 'white' ? 'W' : 'B'} ${label} ${v.join(',')}`);
+    }
+  }
+  if (actBits.length) out.push(actBits.join('; '));
+
+  const c = f.centre;
+  if (c && c.note && c.note !== 'balanced centre') out.push(`centre: ${c.note}`);
+  if (f.inCheck) out.push('side to move is in check');
+  return out.filter(Boolean).join('\n');
+}
+
+function linesText(lines = [], plies = 5) {
+  return lines
+    .slice(0, 3)
+    .map((l, i) => `${i + 1}. ${l.moveSan} (${l.evalText}): ${(l.pvSan || []).slice(0, plies).join(' ')}`)
+    .join('\n');
+}
+
+const recent = (history = [], n = 8) => (history.length ? history.slice(-n).join(' ') : '(start)');
+
+// ---- user messages -------------------------------------------------------------
 
 /**
- * Build the human-readable "user" message from the structured payload. We hand
- * the model the engine's own numbers and the extracted features so it can reason
- * about strategy without ever seeing the raw board.
- *
- * @param {object} payload
- * @returns {string}
+ * Build the user message: Stockfish's data in a compact, fixed layout.
+ * @param {object} payload  request body (see the client store for each mode's fields)
  */
 export function buildUserMessage(payload) {
-  const {
-    features = {},
-    engine = {},
-    playerColor = 'white',
-    reason = '',
-    mode = 'coached',
-    userQuestion = '',
-    history = [],
-    language = 'fa',
-  } = payload;
+  const { mode = 'coached', language = 'en', depth = 'fast' } = payload;
+  const reply = `Reply in ${LANG_NAME[language] || 'English'}.`;
+  const plies = depth === 'deep' ? 6 : 4;
 
-  const LANG_NAME = { en: 'English', fr: 'French', fa: 'Persian (Farsi)' };
-  const replyLanguage = LANG_NAME[language] || 'Persian (Farsi)';
-
-  const lines = (engine.lines || [])
-    .map((l, i) => {
-      const pv = (l.pvSan || []).slice(0, 6).join(' ');
-      return `  ${i + 1}. ${l.moveSan} (eval ${l.evalText}) — ${pv}`;
-    })
-    .join('\n');
-
-  const recent = history.length ? history.slice(-12).join(' ') : '(game just started)';
-
-  const base = `Learner plays ${playerColor.toUpperCase()}. ${
-    features.sideToMove ? features.sideToMove.toUpperCase() : '?'
-  } to move. Engine eval (White's view): ${engine.evalText ?? 'n/a'}. Phase: ${
-    features.phase ?? 'unknown'
-  }.
-Recent moves: ${recent}
-Engine top lines:
-${lines || '  (none)'}
-Position features (JSON):
-${JSON.stringify(features)}
-`;
-
-  if (mode === 'ask' && userQuestion) {
-    return `${base}
-The learner asks: "${userQuestion}"
-Answer it in 1-2 short sentences, concrete and grounded in the data above. Reply in ${replyLanguage}.`;
+  switch (mode) {
+    case 'review':
+      return `${buildReview(payload)}\n${reply}`;
+    case 'opening':
+      return `${buildOpening(payload)}\n${reply}`;
+    case 'move':
+      return `${buildMove(payload, plies)}\n${reply}`;
+    case 'analysis':
+      return `${buildAnalysis(payload, plies)}\n${reply}`;
+    case 'puzzle':
+      return `${buildPuzzle(payload)}\n${reply}`;
+    case 'classic':
+      return `${buildClassic(payload)}\n${reply}`;
+    default:
+      return `${buildPosition(payload, plies)}\n${reply}`;
   }
+}
 
-  return `${base}
-Coach the learner now (flagged: ${reason || 'periodic check-in'}).
-In 1-2 short sentences: name the concrete plan for their side and one thing to watch out for.
-Be brief and specific — no preamble. Reply in ${replyLanguage}.`;
+function buildPosition(p, plies) {
+  const { features = {}, engine = {}, playerColor = 'white', reason = '', userQuestion = '', history = [], opening, mode } = p;
+  const head = `Learner: ${playerColor}. To move: ${features.sideToMove ?? '?'}. Eval (White): ${engine.evalText ?? 'n/a'}.
+Moves: ${recent(history)}${opening ? `\nOpening: ${opening}` : ''}
+Stockfish lines:\n${linesText(engine.lines, plies) || '(none)'}
+Position:\n${compactFeatures(features)}`;
+  if (mode === 'ask' && userQuestion) return `${head}\nQuestion: "${userQuestion}"`;
+  return `${head}\nCoach now (why: ${reason || 'check-in'}).`;
+}
+
+function buildMove(p, plies) {
+  const { move = {}, features = {}, playerColor = 'white', history = [], opening } = p;
+  const better = move.isBest
+    ? "It was Stockfish's top choice."
+    : `Stockfish's best: ${move.bestSan || 'n/a'} (${(move.bestLineSan || []).slice(0, plies).join(' ')}).`;
+  const book = move.bookMove
+    ? `\nLesson on the ${move.lessonName}: the book move was ${move.bookMove}; the learner left the book. Say so.`
+    : '';
+  return `Learner: ${playerColor}. Moves: ${recent(history)}${opening ? `\nOpening: ${opening}` : ''}
+Played: ${move.moveNumber ?? '?'}. ${move.san} — Stockfish: ${move.quality}, ${move.cpLoss ?? 0} cp lost, eval ${move.evalBefore ?? '?'} -> ${move.evalAfter ?? '?'}.
+${better}
+Opponent's best reply: ${(move.replyLineSan || []).slice(0, plies).join(' ') || 'n/a'}${book}
+Position:\n${compactFeatures(features)}`;
+}
+
+function buildAnalysis(p, plies) {
+  const { move = {}, features = {}, playerColor = 'white', history = [], opening, byLearner = true } = p;
+  return `Game analysis. Learner: ${playerColor}. ${byLearner ? 'Move by the learner.' : 'Move by the opponent (explain what it means for the learner).'}
+Moves before it: ${recent(history, 10)}${opening ? `\nOpening: ${opening}` : ''}
+Move ${move.moveNumber ?? '?'}${move.color === 'b' ? '...' : '.'} ${move.san} — Stockfish: ${move.quality}, ${move.cpLoss ?? 0} cp lost, eval ${move.evalBefore ?? '?'} -> ${move.evalAfter ?? '?'}.
+${move.isBest ? "It was Stockfish's top choice." : `Stockfish's best: ${move.bestSan || 'n/a'} (${(move.bestLineSan || []).slice(0, plies).join(' ')}).`}
+After the move, best play: ${(move.replyLineSan || []).slice(0, plies).join(' ') || 'n/a'}
+Position before the move:\n${compactFeatures(features)}`;
+}
+
+function buildOpening(p) {
+  const { course = {}, history = [], nextSan, step, total, isFirst, playerColor = 'white', stockfish = {}, features = {} } = p;
+  return `Opening lesson: ${course.name} (${course.eco}). Learner: ${playerColor}.
+Opening idea: ${course.idea}
+Moves: ${history.length ? history.join(' ') : '(start)'}
+Next book move: ${nextSan} (step ${step}/${total}).${isFirst ? ' First lesson move.' : ''}
+Stockfish: eval ${stockfish.evalNow ?? 'n/a'}; after ${nextSan}: ${stockfish.evalAfterBook ?? 'n/a'}; engine's choice ${stockfish.bestSan ?? 'n/a'}.
+Position:\n${compactFeatures(features)}
+Explain why ${nextSan} is played.`;
+}
+
+function buildPuzzle(p) {
+  // The puzzle comes from the server's own data, never from the request, so the
+  // explanation (and the cached answer keyed on the id) always matches the real solution.
+  const z = puzzleForPrompt(p.puzzle?.id) || {};
+  const solution = (Array.isArray(z.solutionSan) ? z.solutionSan : []).slice(0, 12).map(String);
+  const themes = String(z.themes || '').split(/\s+/).filter(Boolean).slice(0, 8).join(', ');
+  return `Tactics puzzle (rating ${Number(z.rating) || '?'}). Position (FEN, after the opponent's last move): ${String(z.fen || '').slice(0, 100)}
+Solver plays: ${z.solverColor === 'b' ? 'black' : 'white'}. Opponent's last move: ${String(z.lastMoveSan || 'n/a').slice(0, 10)}.
+Verified solution (solver and opponent moves alternating, solver first): ${solution.join(' ') || 'n/a'}
+Themes (from the puzzle database): ${themes || 'n/a'}
+Explain why the solution works.`;
+}
+
+// Famous game. `game` comes from the server's own data (never from the client);
+// `analysis` is the client's Stockfish pass, already sanitised by classics.js.
+function buildClassic(p) {
+  const g = p.game || {};
+  const a = p.analysis || {};
+  const san = String(g.moves || '').split(' ').filter(Boolean);
+  const evals = a.evals || [];
+  const moves = san
+    .map((m, i) => `${i % 2 === 0 ? `${i / 2 + 1}. ` : ''}${m}${evals[i + 1] ? ` (${evals[i + 1]})` : ''}`)
+    .join(' ');
+  const moments = (a.keyMoments || [])
+    .map(
+      (m) =>
+        `ply ${m.ply} = ${Math.ceil(m.ply / 2)}${m.ply % 2 ? '.' : '...'} ${san[m.ply - 1]} (${m.ply % 2 ? 'White' : 'Black'}): ${m.quality}` +
+        `${m.bestSan ? `; Stockfish preferred ${m.bestSan}${m.bestLineSan?.length ? ` (${m.bestLineSan.join(' ')})` : ''}` : ''}`
+    )
+    .join('\n');
+  const acc = a.accuracy ? `Accuracy (Stockfish): White ${a.accuracy.w ?? '?'}%, Black ${a.accuracy.b ?? '?'}%.` : '';
+  return `Famous game: ${g.white} (White) vs ${g.black} (Black), ${g.event || 'game'}${g.site ? `, ${g.site}` : ''}, ${g.year || '?'}${g.round ? `, round ${g.round}` : ''}. Result: ${g.result}.
+Known as: ${g.title}. ${g.why?.en || ''}
+Opening: ${a.opening || g.eco || 'unnamed'}.
+${acc}
+Moves (eval after each move, White's view): ${moves}
+Key moments (largest Stockfish swings):
+${moments || '(none: a clean game)'}
+Historical context may come from general knowledge only if you are certain; all chess claims must come from the data above.`;
+}
+
+function buildReview(p) {
+  const { playerColor = 'white', result = {}, opponent = 'Stockfish', movesText = '', keyMoments = [], stats = {}, opening, lesson } = p;
+  const moments = keyMoments
+    .map(
+      (m) =>
+        `${m.moveNumber}${m.color === 'w' ? '.' : '...'} ${m.san} (${m.byLearner ? 'learner' : 'opponent'}): ${m.quality}, ` +
+        `${m.evalBefore} -> ${m.evalAfter}; best ${m.bestSan || 'n/a'} (${(m.bestLineSan || []).slice(0, 4).join(' ')})`
+    )
+    .join('\n');
+  const resign =
+    result.reason === 'resign'
+      ? '\nThe game ended by resignation: say so plainly; do not invent a chess cause the evals do not show.'
+      : '';
+  return `Post-game review. Learner: ${playerColor} vs ${opponent}. Result for learner: ${result.outcome ?? '?'} (${result.reason ?? '?'}).${resign}
+Learner stats: accuracy ${stats.accuracy ?? '?'}%, avg loss ${stats.avgLoss ?? '?'} cp, blunders ${stats.blunder ?? 0}, mistakes ${stats.mistake ?? 0}, inaccuracies ${stats.inaccuracy ?? 0}.
+Opening: ${opening || 'unnamed'}.${lesson ? ` Lesson on the ${lesson.name}: followed the book for ${lesson.depth}/${lesson.total} plies.` : ''}
+Game (eval after each move, White's view): ${movesText || '(none)'}
+Key moments (largest Stockfish losses):\n${moments || '(no significant errors)'}`;
+}
+
+/**
+ * A cache key for requests whose answer can be reused, or null. Opening-lesson
+ * steps and analysis-board explanations repeat; live comments do not.
+ */
+export function cacheKeyFor(body, system, userMessage) {
+  if (body.mode === 'opening') {
+    // Engine evals can wobble by a few cp between runs: key on the lesson step itself.
+    const c = body.course || {};
+    return `opening|${c.name}|${(body.history || []).join(' ')}|${body.nextSan}|${body.isFirst ? 1 : 0}|${body.language}|${system}`;
+  }
+  if (body.mode === 'analysis') return `analysis|${system}|${userMessage}`;
+  if (body.mode === 'classic') return body.game?.id ? `classic|${body.game.id}|${body.language}|${body.depth}` : null;
+  if (body.mode === 'puzzle') return puzzleForPrompt(body.puzzle?.id) ? `puzzle|${body.puzzle.id}|${body.language}|${system}` : null;
+  return null;
 }

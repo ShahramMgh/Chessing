@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
 import { QUALITY, takeawayKey } from '../lib/i18n.js';
+import { navigate } from '../lib/router.js';
 
 // End-of-game overlay: result, an accuracy ring, a breakdown of move quality,
-// an encouraging takeaway, and the adaptive difficulty suggestion.
+// the professor's review (Stockfish analysis of every move, explained by the
+// LLM), and the adaptive difficulty suggestion.
 export default function SessionSummary() {
   const status = useGameStore((s) => s.status);
   const result = useGameStore((s) => s.result);
@@ -15,8 +17,15 @@ export default function SessionSummary() {
   const newGame = useGameStore((s) => s.newGame);
   const playerColor = useGameStore((s) => s.playerColor);
   const skill = useGameStore((s) => s.skill);
+  const review = useGameStore((s) => s.review);
+  const history = useGameStore((s) => s.history);
   const { t } = useI18n();
   const [closed, setClosed] = useState(false);
+
+  // Re-open for every finished game, however the next one was started.
+  useEffect(() => {
+    if (status === 'playing') setClosed(false);
+  }, [status]);
 
   if (status !== 'over' || closed) return null;
 
@@ -38,7 +47,7 @@ export default function SessionSummary() {
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="animate-scale-in w-full max-w-lg rounded-3xl bg-ink-800 p-6 shadow-card ring-1 ring-white/10">
+      <div className="animate-scale-in thin-scroll max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-ink-800 p-6 shadow-card ring-1 ring-white/10">
         <div
           className={`mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl text-2xl ${
             win ? 'bg-emerald-500/20' : loss ? 'bg-red-500/15' : 'bg-slate-500/20'
@@ -69,9 +78,13 @@ export default function SessionSummary() {
           ))}
         </div>
 
-        <p className="mb-5 rounded-xl bg-black/30 p-3 text-center text-sm text-slate-300 ring-1 ring-white/5">
-          {t.takeaways[takeawayKey(stats, accuracy)]}
-        </p>
+        {review.status === 'idle' || review.status === 'skipped' ? (
+          <p className="mb-5 rounded-xl bg-black/30 p-3 text-center text-sm text-slate-300 ring-1 ring-white/5">
+            {t.takeaways[takeawayKey(stats, accuracy)]}
+          </p>
+        ) : (
+          <Review review={review} t={t} />
+        )}
 
         {suggestion && (
           <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-indigo-500/15 p-3 text-sm text-indigo-100 ring-1 ring-indigo-400/20">
@@ -85,6 +98,18 @@ export default function SessionSummary() {
               </button>
             </div>
           </div>
+        )}
+
+        {history.length >= 4 && (
+          <button
+            onClick={() => {
+              setClosed(true);
+              navigate('/analysis/local');
+            }}
+            className="btn-brand mb-2 w-full py-3"
+          >
+            🔬 {t.analyzeMoveByMove}
+          </button>
         )}
 
         <div className="flex gap-2">
@@ -131,6 +156,62 @@ function AccuracyRing({ value, label }) {
         <span className="fa-num text-2xl font-extrabold text-slate-100">{value}%</span>
         <span className="text-[10px] text-slate-400">{label}</span>
       </div>
+    </div>
+  );
+}
+
+function Review({ review, t }) {
+  const pct = review.total ? Math.round((review.done / review.total) * 100) : 0;
+  return (
+    <div className="mb-5 rounded-2xl bg-black/30 p-4 ring-1 ring-white/5">
+      <div className="mb-2 flex items-center gap-2 text-sm font-extrabold text-slate-100">
+        <span>🎓</span> {t.reviewTitle}
+      </div>
+
+      {review.status === 'analyzing' && (
+        <div>
+          <p className="fa-num mb-2 text-xs text-slate-400">
+            {t.reviewAnalyzing.replace('{n}', review.done).replace('{total}', review.total)}
+          </p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full rounded-full bg-indigo-400 transition-all" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
+
+      {review.keyMoments?.length > 0 && (
+        <div className="mb-3">
+          <div className="panel-label">{t.keyMoments}</div>
+          <ul className="flex flex-col gap-1" dir="ltr">
+            {review.keyMoments.map((m) => (
+              <li key={m.ply} className="flex items-center gap-2 text-xs text-slate-300">
+                <span>{QUALITY[m.quality].emoji}</span>
+                <span className={`font-mono font-bold ${m.byLearner ? 'text-slate-100' : 'text-slate-500'}`}>
+                  {m.moveNumber}
+                  {m.color === 'w' ? '.' : '...'} {m.san}
+                </span>
+                {m.bestSan && m.bestSan !== m.san && (
+                  <span className="text-slate-500">→ {t.bestWas.replace('{best}', m.bestSan)}</span>
+                )}
+                <span className="ms-auto font-mono text-slate-500">
+                  {m.evalBefore} → {m.evalAfter}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {review.status === 'writing' && !review.text && <p className="text-xs text-slate-400">{t.reviewWriting}</p>}
+      {review.text && (
+        <p className="whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
+          {review.text}
+          {review.status === 'writing' && (
+            <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-indigo-300" />
+          )}
+        </p>
+      )}
+      {review.status === 'error' && <p className="text-sm text-red-300">{review.error}</p>}
     </div>
   );
 }

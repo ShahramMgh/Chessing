@@ -8,21 +8,34 @@ export default {
         sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
       },
       colors: {
+        // Theme-driven colours: values come from CSS variables set by lib/themes.js.
         ink: {
-          900: '#0a0e1a',
-          800: '#0f1424',
-          700: '#161c30',
-          600: '#1e2540',
+          950: 'rgb(var(--ink-950) / <alpha-value>)',
+          900: 'rgb(var(--ink-900) / <alpha-value>)',
+          800: 'rgb(var(--ink-800) / <alpha-value>)',
+          700: 'rgb(var(--ink-700) / <alpha-value>)',
+          600: 'rgb(var(--ink-600) / <alpha-value>)',
         },
         board: {
           light: '#e9edcc',
           dark: '#6c9350',
         },
         brand: {
-          DEFAULT: '#6366f1',
-          light: '#a5b4fc',
-          glow: '#818cf8',
+          DEFAULT: 'rgb(var(--accent-500) / <alpha-value>)',
+          light: 'rgb(var(--accent-300) / <alpha-value>)',
+          glow: 'rgb(var(--accent-400) / <alpha-value>)',
         },
+        // Text greys and light overlays follow the theme too, so light themes flip
+        // `text-slate-100` to dark text and `bg-white/5` to a dark tint.
+        slate: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((s) => [s, `rgb(var(--slate-${s}) / <alpha-value>)`])
+        ),
+        white: 'rgb(var(--c-white) / <alpha-value>)',
+        snow: '#ffffff', // always white (text on solid accent buttons)
+        // The accent colour: every `indigo-*` class follows the chosen theme.
+        indigo: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((s) => [s, `rgb(var(--accent-${s}) / <alpha-value>)`])
+        ),
         coach: {
           DEFAULT: '#7c6cf0',
           soft: '#c7cbff',
@@ -32,7 +45,7 @@ export default {
         card: '0 10px 30px -12px rgba(2, 6, 23, 0.75)',
         panel: '0 1px 0 0 rgba(255,255,255,0.05) inset, 0 20px 40px -24px rgba(0,0,0,0.7)',
         board: '0 30px 70px -20px rgba(0,0,0,0.7)',
-        glow: '0 0 0 1px rgba(129,140,248,0.4), 0 8px 30px -6px rgba(99,102,241,0.55)',
+        glow: '0 0 0 1px rgb(var(--accent-400) / 0.4), 0 8px 30px -6px rgb(var(--accent-500) / 0.55)',
         toast: '0 12px 30px -8px rgba(0,0,0,0.6)',
       },
       keyframes: {
