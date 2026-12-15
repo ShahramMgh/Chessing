@@ -3,6 +3,11 @@ import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
 import { QUALITY, takeawayKey } from '../lib/i18n.js';
 import { navigate } from '../lib/router.js';
+import { confetti } from '../lib/confetti.js';
+import { botById } from '../bots/roster.js';
+import { MAX_STARS } from '../bots/botRecord.js';
+import { useStrings } from '../lib/strings.js';
+import { STAR_STRINGS } from '../bots/starStrings.js';
 
 // End-of-game overlay: result, an accuracy ring, a breakdown of move quality,
 // the professor's review (Stockfish analysis of every move, explained by the
@@ -57,6 +62,8 @@ export default function SessionSummary() {
         </div>
         <h2 className="text-center text-2xl font-extrabold text-slate-100">{title}</h2>
         <p className="mb-5 mt-1 text-center text-sm text-slate-400">{reason}</p>
+
+        <BotStars />
 
         {/* accuracy ring + avg loss */}
         <div className="mb-5 flex items-center justify-center gap-8">
@@ -213,5 +220,59 @@ function Review({ review, t }) {
       )}
       {review.status === 'error' && <p className="text-sm text-red-300">{review.error}</p>}
     </div>
+  );
+}
+
+// Stars earned against a bot (★ win, ★★ no hints/takebacks, ★★★ no help at all).
+function BotStars() {
+  const botId = useGameStore((s) => s.botId);
+  const stars = useGameStore((s) => s.botStars);
+  const bs = useStrings(STAR_STRINGS);
+  const bot = botById(botId);
+  useEffect(() => {
+    if (stars?.improved) confetti({ count: 60 + stars.earned * 40, colors: ['#fbbf24', '#f59e0b', '#fde68a', '#ffffff'] });
+  }, [stars]);
+  if (!bot || !stars) return null;
+  const { earned, improved, record, assist } = stars;
+  let tip = null;
+  if (earned === 0) tip = bs.starTipWin;
+  else if (earned === 1) tip = assist?.hints ? bs.starTipNoHints : bs.starTipNoTakebacks;
+  else if (earned === 2) tip = bs.starTipSilent;
+  return (
+    <div className="mb-5 rounded-2xl bg-amber-400/[0.07] p-4 text-center ring-1 ring-amber-400/20">
+      <div className="flex justify-center gap-2" dir="ltr">
+        {Array.from({ length: MAX_STARS }, (_, i) => (
+          <Star key={i} on={i < earned} delay={i * 220} size={38} />
+        ))}
+      </div>
+      <p className="mt-2 text-sm font-bold text-slate-100">
+        {earned ? (improved ? bs.starsNewBest : bs.starsEarned).replace('{n}', earned).replace('{name}', bot.name) : bs.starsNone.replace('{name}', bot.name)}
+      </p>
+      <p className="mt-0.5 text-xs text-slate-400">
+        {bs.starsBest.replace('{n}', record.stars).replace('{max}', MAX_STARS)}
+        {tip && <> · {tip}</>}
+      </p>
+    </div>
+  );
+}
+
+export function Star({ on, size = 16, delay = 0 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      className={on ? 'pop-in' : ''}
+      style={{ animationDelay: `${delay}ms`, filter: on ? 'drop-shadow(0 2px 6px rgba(245,158,11,.55))' : undefined }}
+      aria-hidden="true"
+    >
+      <path
+        d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"
+        fill={on ? '#fbbf24' : 'none'}
+        stroke={on ? '#d97706' : 'rgb(var(--slate-500))'}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

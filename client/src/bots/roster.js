@@ -710,8 +710,396 @@ const MORE = [
   },
 ];
 
+// Third wave: more ratings, including several bots at the same rating with different styles.
+const MORE2 = [
+  {
+    id: 'tilda', name: 'Tilda', elo: 350, country: 'SE', style: 'solid',
+    tags: { en: ['Knits between moves', 'Very careful'], fr: ['Tricote entre les coups', 'Très prudente'], fa: ['بین حرکت‌ها می‌بافد', 'بسیار محتاط'] },
+    bio: {
+      en: 'Tilda learned chess to play with her grandchildren. She keeps every piece close to home and is in no hurry at all.',
+      fr: 'Tilda a appris les échecs pour jouer avec ses petits-enfants. Elle garde ses pièces près de chez elle et n’est jamais pressée.',
+      fa: 'تیلدا شطرنج را یاد گرفت تا با نوه‌هایش بازی کند. همهٔ مهره‌ها را نزدیک خانه نگه می‌دارد و اصلاً عجله ندارد.',
+    },
+    lines: {
+      greet: { en: 'Take your time, dear. Would you like a biscuit?', fr: 'Prends ton temps, mon petit. Un biscuit ?', fa: 'عجله نکن عزیزم. یه بیسکویت می‌خوای؟' },
+      win: { en: 'Oh my! Wait until I tell the grandchildren.', fr: 'Oh là là ! Attends que je le raconte aux petits.', fa: 'وای خدای من! صبر کن تا به نوه‌ها بگم.' },
+      loss: { en: 'Well played, dear. You remind me of my grandson.', fr: 'Bien joué, mon petit. Tu me rappelles mon petit-fils.', fa: 'آفرین عزیزم. منو یاد نوه‌م می‌ندازی.' },
+      draw: { en: 'A draw. How lovely and polite.', fr: 'Une nulle. Comme c’est gentil et poli.', fa: 'مساوی. چه مؤدبانه و دوست‌داشتنی.' },
+    },
+    book: ['e3 e6 d3', 'd3 d6 e3', 'e4 e6', 'e4 d6', 'd4 e6', 'd4 d6 e3'],
+  },
+  {
+    id: 'nico', name: 'Nico', elo: 450, country: 'MX', style: 'aggressive',
+    tags: { en: ['Ten years old', 'Always attacking'], fr: ['Dix ans', 'Attaque toujours'], fa: ['ده‌ساله', 'همیشه در حمله'] },
+    bio: {
+      en: 'Nico plays chess like football: everyone forward, all the time. His queen leads the charge, usually too early.',
+      fr: 'Nico joue aux échecs comme au foot : tout le monde à l’attaque, tout le temps. Sa dame mène la charge, souvent trop tôt.',
+      fa: 'نیکو شطرنج را مثل فوتبال بازی می‌کند: همه جلو، همیشه. وزیرش جلودار حمله است، معمولاً خیلی زود.',
+    },
+    lines: {
+      greet: { en: 'Kick-off! My queen is the striker today.', fr: 'Coup d’envoi ! Ma dame joue avant-centre aujourd’hui.', fa: 'شروع بازی! امروز وزیرم مهاجم نوکه.' },
+      win: { en: 'GOOOOL! I mean… checkmate!', fr: 'BUUUUT ! Enfin… échec et mat !', fa: 'گــــل! یعنی… کیش و مات!' },
+      loss: { en: 'Red card for me. Rematch next half?', fr: 'Carton rouge pour moi. Revanche à la mi-temps ?', fa: 'کارت قرمز برای من. انتقام نیمهٔ دوم؟' },
+      draw: { en: 'Nil-nil. Penalties next time!', fr: 'Zéro à zéro. Tirs au but la prochaine fois !', fa: 'صفر صفر. دفعهٔ بعد پنالتی!' },
+    },
+    book: ['e4 e5 Qh5', 'e4 e5 Qf3', 'e4 e5 Nf3 Qf6', 'e4 d5 exd5 Qxd5', 'd4 d5 Qd3', 'd4 e5'],
+  },
+  {
+    id: 'farid', name: 'Farid', elo: 550, country: 'EG', style: 'greedy',
+    tags: { en: ['Shopkeeper', 'Loves a bargain'], fr: ['Commerçant', 'Adore marchander'], fa: ['مغازه‌دار', 'عاشق چانه‌زنی'] },
+    bio: {
+      en: 'Farid runs a spice shop and treats every capture like a bargain. He counts material carefully, but forgets about his king.',
+      fr: 'Farid tient une boutique d’épices et traite chaque prise comme une affaire. Il compte bien le matériel mais oublie son roi.',
+      fa: 'فرید مغازهٔ ادویه دارد و هر گرفتن مهره را یک معامله می‌بیند. مهره‌ها را دقیق می‌شمارد ولی شاهش را فراموش می‌کند.',
+    },
+    lines: {
+      greet: { en: 'Welcome, welcome! Every piece has a price here.', fr: 'Bienvenue, bienvenue ! Ici, chaque pièce a un prix.', fa: 'خوش اومدی، خوش اومدی! اینجا هر مهره قیمتی داره.' },
+      win: { en: 'A very good deal for me today!', fr: 'Une très bonne affaire pour moi aujourd’hui !', fa: 'امروز معاملهٔ خیلی خوبی برای من بود!' },
+      loss: { en: 'You drive a hard bargain, my friend.', fr: 'Tu marchandes dur, mon ami.', fa: 'سخت چونه می‌زنی، رفیق.' },
+      draw: { en: 'Fair price for both. We shake hands.', fr: 'Prix juste pour tous les deux. Topons-là.', fa: 'قیمت منصفانه برای هر دو. دست بده.' },
+    },
+    book: ['e4 e5 d4 exd4 Qxd4', 'd4 d5 c4 dxc4', 'e4 e5 Nf3 d6', 'e4 d5 exd5 Qxd5', 'd4 d5 c4 dxc4', 'Nf3 d5'],
+  },
+  {
+    id: 'maya', name: 'Maya', elo: 650, country: 'IN', style: 'chaotic',
+    tags: { en: ['Art student', 'Plays by feeling'], fr: ['Étudiante en art', 'Joue au feeling'], fa: ['دانشجوی هنر', 'با حس بازی می‌کند'] },
+    bio: {
+      en: 'Maya picks moves that make pretty patterns on the board. Some are surprisingly good, others leave pieces hanging.',
+      fr: 'Maya choisit les coups qui dessinent de jolis motifs sur l’échiquier. Certains sont étonnamment bons, d’autres laissent des pièces en prise.',
+      fa: 'مایا حرکت‌هایی را انتخاب می‌کند که نقش‌های قشنگی روی صفحه می‌سازند. بعضی‌ها عجیب خوب‌اند، بعضی‌ها مهره را بی‌دفاع می‌گذارند.',
+    },
+    lines: {
+      greet: { en: 'I love how the knights make little L shapes. Shall we?', fr: 'J’adore les petits L que font les cavaliers. On y va ?', fa: 'عاشق شکل‌های L کوچیکی‌ام که اسب‌ها می‌سازن. شروع کنیم؟' },
+      win: { en: 'What a beautiful final picture!', fr: 'Quel beau tableau final !', fa: 'چه تصویر پایانی قشنگی!' },
+      loss: { en: 'Your position looked prettier. Well done!', fr: 'Ta position était plus jolie. Bravo !', fa: 'وضعیت تو قشنگ‌تر بود. آفرین!' },
+      draw: { en: 'Perfect symmetry. I approve.', fr: 'Symétrie parfaite. J’approuve.', fa: 'تقارن کامل. تأیید می‌کنم.' },
+    },
+    book: ['Nc3 Nc6 Nf3', 'g4 d5 h3', 'e4 Nc6', 'e4 b6', 'd4 Nc6', 'd4 b5'],
+  },
+  {
+    id: 'sami', name: 'Sami', elo: 800, country: 'FI', style: 'solid',
+    tags: { en: ['Shy defender', 'Castles early'], fr: ['Défenseur timide', 'Roque tôt'], fa: ['مدافع خجالتی', 'زود قلعه می‌رود'] },
+    bio: {
+      en: 'Sami is quiet and careful. He castles early, keeps his pawns in front of his king and waits for you to attack too soon.',
+      fr: 'Sami est discret et prudent. Il roque tôt, garde ses pions devant son roi et attend que tu attaques trop vite.',
+      fa: 'سامی آرام و محتاط است. زود قلعه می‌رود، پیاده‌ها را جلوی شاهش نگه می‌دارد و منتظر می‌ماند زود حمله کنی.',
+    },
+    lines: {
+      greet: { en: 'Oh, hi. Um, good luck. I’ll just castle first.', fr: 'Oh, salut. Euh, bonne chance. Je vais roquer d’abord.', fa: 'اوه، سلام. اوم، موفق باشی. من اول قلعه می‌رم.' },
+      win: { en: 'Oh! I won? Thanks for the game.', fr: 'Oh ! J’ai gagné ? Merci pour la partie.', fa: 'اوه! بردم؟ ممنون بابت بازی.' },
+      loss: { en: 'You were too strong. That’s okay.', fr: 'Tu étais trop fort. Ce n’est pas grave.', fa: 'تو خیلی قوی بودی. اشکالی نداره.' },
+      draw: { en: 'A draw is fine. Nobody got hurt.', fr: 'Une nulle, c’est bien. Personne n’a souffert.', fa: 'مساوی خوبه. به هیچ‌کس آسیب نرسید.' },
+    },
+    book: ['e4 e5 Nf3 Nc6 Be2 Nf6 O-O', 'd4 d5 e3 Nf6 Nf3', 'e4 e5 Nf3 Nc6 Bc4 Be7', 'e4 e5 Nf3 Nf6', 'd4 d5 Nf3 Nf6 e3 e6', 'c4 e6'],
+  },
+  {
+    id: 'bea', name: 'Béa', elo: 800, country: 'BE', style: 'trickster',
+    tags: { en: ['Cheeky', 'Little traps'], fr: ['Espiègle', 'Petits pièges'], fa: ['شیطون', 'تله‌های کوچک'] },
+    bio: {
+      en: 'Béa is fourteen and knows every short trap: Scholar’s mate, Légal’s mate, the Elephant trap. Watch your f7 and your queen.',
+      fr: 'Béa a quatorze ans et connaît tous les petits pièges : coup du berger, mat de Légal, piège de l’éléphant. Surveille f7 et ta dame.',
+      fa: 'بئا چهارده سال دارد و همهٔ تله‌های کوتاه را می‌شناسد: مات چوپان، مات لگال، تلهٔ فیل. مواظب f7 و وزیرت باش.',
+    },
+    lines: {
+      greet: { en: 'Hehe. Let’s see if you know this one…', fr: 'Héhé. Voyons si tu connais celui-là…', fa: 'هه‌هه. ببینیم اینو بلدی یا نه…' },
+      win: { en: 'Got you! Want me to show you how it works?', fr: 'Eu ! Tu veux que je t’explique le piège ?', fa: 'گیرت انداختم! می‌خوای نشونت بدم چطوری؟' },
+      loss: { en: 'Pff, you knew all my tricks. Not fair!', fr: 'Pff, tu connaissais tous mes pièges. Pas juste !', fa: 'پف، همهٔ کلک‌هامو بلد بودی. منصفانه نیست!' },
+      draw: { en: 'A draw? I’ll find a new trap for next time.', fr: 'Nulle ? Je trouverai un nouveau piège pour la prochaine fois.', fa: 'مساوی؟ برای دفعهٔ بعد یه تلهٔ جدید پیدا می‌کنم.' },
+    },
+    book: ['e4 e5 Bc4 Nc6 Qh5', 'e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5', 'e4 e5 Nf3 Nc6 Bc4 Nd4', 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7', 'd4 d5 c4 e5', 'Nf3 e5'],
+  },
+  {
+    id: 'tomas', name: 'Tomás', elo: 950, country: 'PT', style: 'positional',
+    tags: { en: ['Fisherman', 'Slow and steady'], fr: ['Pêcheur', 'Lent et régulier'], fa: ['ماهیگیر', 'آهسته و پیوسته'] },
+    bio: {
+      en: 'Tomás plays the London System every game, the way he mends his nets: same knots, same order, very patiently.',
+      fr: 'Tomás joue le système de Londres à chaque partie, comme il répare ses filets : mêmes nœuds, même ordre, avec patience.',
+      fa: 'توماس هر بازی سیستم لندن را بازی می‌کند، همان‌طور که تورهایش را تعمیر می‌کند: همان گره‌ها، همان ترتیب، با صبر.',
+    },
+    lines: {
+      greet: { en: 'The sea teaches patience. So does the London.', fr: 'La mer apprend la patience. La Londres aussi.', fa: 'دریا صبر یاد می‌ده. سیستم لندن هم همین‌طور.' },
+      win: { en: 'A good catch today. Obrigado!', fr: 'Belle pêche aujourd’hui. Obrigado !', fa: 'صید خوبی بود امروز. اوبریگادو!' },
+      loss: { en: 'The fish got away. Well played.', fr: 'Le poisson s’est échappé. Bien joué.', fa: 'ماهی در رفت. خوب بازی کردی.' },
+      draw: { en: 'Calm waters. A draw.', fr: 'Mer calme. Nulle.', fa: 'دریای آرام. مساوی.' },
+    },
+    book: ['d4 d5 Bf4 Nf6 e3 e6 Nf3', 'd4 Nf6 Bf4 g6 e3', 'e4 c6 d4 d5', 'e4 e5 Nf3 Nc6 Bb5 a6', 'd4 d5 c4 c6', 'c4 c6'],
+  },
+  {
+    id: 'aisha', name: 'Aisha', elo: 1050, country: 'NG', style: 'tactician',
+    tags: { en: ['Engineering student', 'Counts everything'], fr: ['Étudiante ingénieure', 'Compte tout'], fa: ['دانشجوی مهندسی', 'همه چیز را می‌شمارد'] },
+    bio: {
+      en: 'Aisha checks every capture twice and loves a clean double attack. Leave two pieces undefended and she will find the fork.',
+      fr: 'Aisha vérifie chaque prise deux fois et adore les doubles attaques nettes. Laisse deux pièces sans défense et elle trouvera la fourchette.',
+      fa: 'عایشه هر گرفتنی را دو بار بررسی می‌کند و عاشق حملهٔ دوگانهٔ تمیز است. دو مهره را بی‌دفاع بگذاری، چنگال را پیدا می‌کند.',
+    },
+    lines: {
+      greet: { en: 'Let’s calculate. I brought my notebook.', fr: 'Calculons. J’ai apporté mon carnet.', fa: 'بیا حساب کنیم. دفترچه‌م رو آوردم.' },
+      win: { en: 'The numbers added up. Good game!', fr: 'Les chiffres tombaient juste. Bonne partie !', fa: 'حساب‌ها درست دراومد. بازی خوبی بود!' },
+      loss: { en: 'I miscounted somewhere. I’ll find it.', fr: 'J’ai mal compté quelque part. Je trouverai où.', fa: 'یه جا اشتباه شمردم. پیداش می‌کنم.' },
+      draw: { en: 'Equal material, equal result. Logical.', fr: 'Matériel égal, résultat égal. Logique.', fa: 'مهرهٔ برابر، نتیجهٔ برابر. منطقیه.' },
+    },
+    book: ['e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3', 'e4 e5 Nf3 Nc6 Bc4 Nf6', 'e4 c5 Nc3 Nc6', 'd4 Nf6 c4 e6 Nf3 Bb4+', 'c4 Nf6'],
+  },
+  {
+    id: 'leo', name: 'Léo', elo: 1150, country: 'FR', style: 'romantic',
+    tags: { en: ['Poet', 'Sacrifices for beauty'], fr: ['Poète', 'Sacrifie pour la beauté'], fa: ['شاعر', 'قربانی برای زیبایی'] },
+    bio: {
+      en: 'Léo writes poems in Montmartre cafés and plays chess the same way: dramatic, emotional, full of sacrifices that are not always sound.',
+      fr: 'Léo écrit des poèmes dans les cafés de Montmartre et joue aux échecs de même : dramatique, passionné, plein de sacrifices pas toujours corrects.',
+      fa: 'لئو در کافه‌های مونمارتر شعر می‌نویسد و همان‌طور شطرنج بازی می‌کند: دراماتیک، احساسی، پر از قربانی‌هایی که همیشه درست نیستند.',
+    },
+    lines: {
+      greet: { en: 'Chess is poetry, mon ami. Let us write a verse.', fr: 'Les échecs sont de la poésie, mon ami. Écrivons un vers.', fa: 'شطرنج شعره، دوست من. بیا یه بیت بنویسیم.' },
+      win: { en: 'Magnifique! That mate deserves a sonnet.', fr: 'Magnifique ! Ce mat mérite un sonnet.', fa: 'فوق‌العاده! این مات یه غزل لازم داره.' },
+      loss: { en: 'A tragic ending. Tragedies are beautiful too.', fr: 'Une fin tragique. Les tragédies aussi sont belles.', fa: 'پایانی تراژیک. تراژدی‌ها هم زیبان.' },
+      draw: { en: 'An unfinished poem. How melancholic.', fr: 'Un poème inachevé. Quelle mélancolie.', fa: 'شعری ناتمام. چه غم‌انگیز.' },
+    },
+    book: ['e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 'e4 e5 f4', 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 b5', 'e4 e5 Nf3 f5', 'd4 e5 dxe5 Nc6', 'c4 e5 Nc3 Nf6 g3 c6'],
+  },
+  {
+    id: 'parisa', name: 'Parisa', elo: 1200, country: 'IR', style: 'positional',
+    tags: { en: ['Architect', 'Pawn structures'], fr: ['Architecte', 'Structures de pions'], fa: ['معمار', 'ساختار پیاده'] },
+    bio: {
+      en: 'Parisa designs buildings and positions alike: solid foundations first, then the pieces on their best squares. She hates weak pawns.',
+      fr: 'Parisa conçoit bâtiments et positions de la même façon : des fondations solides, puis chaque pièce sur sa meilleure case. Elle déteste les pions faibles.',
+      fa: 'پریسا ساختمان و وضعیت را یک‌جور طراحی می‌کند: اول پی محکم، بعد هر مهره در بهترین خانه. از پیادهٔ ضعیف بیزار است.',
+    },
+    lines: {
+      greet: { en: 'Every good position starts with a solid foundation.', fr: 'Toute bonne position commence par des fondations solides.', fa: 'هر وضعیت خوبی با یه پی محکم شروع می‌شه.' },
+      win: { en: 'The structure held, and yours cracked.', fr: 'La structure a tenu, la tienne s’est fissurée.', fa: 'ساختار من دووم آورد، مال تو ترک برداشت.' },
+      loss: { en: 'Your design was better today. Well built.', fr: 'Ton plan était meilleur aujourd’hui. Bien construit.', fa: 'طراحی تو امروز بهتر بود. خوب ساختی.' },
+      draw: { en: 'Two solid buildings. Neither falls.', fr: 'Deux bâtiments solides. Aucun ne tombe.', fa: 'دو ساختمان محکم. هیچ‌کدوم فرو نمی‌ریزه.' },
+    },
+    book: ['d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3', 'd4 Nf6 c4 e6 Nf3 d5 Nc3 Be7', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5', 'e4 e6 d4 d5 Nd2 c5', 'd4 d5 c4 e6', 'Nf3 Nf6'],
+  },
+  {
+    id: 'dmitri', name: 'Dmitri', elo: 1200, country: 'BG', style: 'grinder',
+    tags: { en: ['School chess teacher', 'Trades down'], fr: ['Prof d’échecs', 'Simplifie'], fa: ['مربی شطرنج مدرسه', 'ساده‌سازی'] },
+    bio: {
+      en: 'Dmitri teaches chess at a school and tells every pupil: when ahead, trade pieces. He follows his own advice relentlessly.',
+      fr: 'Dmitri enseigne les échecs dans une école et répète à chaque élève : quand tu as l’avantage, échange. Il suit son conseil sans relâche.',
+      fa: 'دیمیتری در مدرسه شطرنج درس می‌دهد و به هر شاگرد می‌گوید: وقتی جلویی، مهره تعویض کن. خودش هم بی‌وقفه به این توصیه عمل می‌کند.',
+    },
+    lines: {
+      greet: { en: 'Lesson one: count the pieces. Lesson two: trade them.', fr: 'Leçon un : compte les pièces. Leçon deux : échange-les.', fa: 'درس اول: مهره‌ها رو بشمار. درس دوم: تعویضشون کن.' },
+      win: { en: 'One pawn up, then simplify. As I always say.', fr: 'Un pion de plus, puis on simplifie. Comme je dis toujours.', fa: 'یه پیاده جلو، بعد ساده‌سازی. همون که همیشه می‌گم.' },
+      loss: { en: 'Excellent technique. Gold star for you.', fr: 'Excellente technique. Bon point pour toi.', fa: 'تکنیک عالی. یه ستاره طلایی برای تو.' },
+      draw: { en: 'A correct draw. Homework: study rook endgames.', fr: 'Une nulle correcte. Devoir : étudie les finales de tours.', fa: 'مساوی درست. تکلیف: آخربازی رخ مطالعه کن.' },
+    },
+    book: ['e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6', 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5', 'e4 c6 d4 d5 exd5 cxd5', 'e4 e6 d4 d5 exd5 exd5', 'd4 d5 c4 c6 cxd5 cxd5', 'c4 c5'],
+  },
+  {
+    id: 'lucia', name: 'Lucía', elo: 1500, country: 'CO', style: 'aggressive',
+    tags: { en: ['Salsa dancer', 'Quick attacks'], fr: ['Danseuse de salsa', 'Attaques rapides'], fa: ['رقصندهٔ سالسا', 'حمله‌های سریع'] },
+    bio: {
+      en: 'Lucía dances salsa at night and attacks with the same rhythm: open lines, quick development, pieces swarming your king.',
+      fr: 'Lucía danse la salsa le soir et attaque au même rythme : lignes ouvertes, développement rapide, pièces qui fondent sur ton roi.',
+      fa: 'لوسیا شب‌ها سالسا می‌رقصد و با همان ریتم حمله می‌کند: خطوط باز، گسترش سریع، مهره‌هایی که دور شاهت جمع می‌شوند.',
+    },
+    lines: {
+      greet: { en: '¡Vamos! Keep up with the rhythm.', fr: '¡Vamos! Suis le rythme.', fa: 'واموس! با ریتم همراه شو.' },
+      win: { en: 'You missed a step! ¡Qué bien!', fr: 'Tu as raté un pas ! ¡Qué bien!', fa: 'یه قدم رو جا انداختی! که بین!' },
+      loss: { en: 'You danced better tonight. Bravo.', fr: 'Tu as mieux dansé ce soir. Bravo.', fa: 'امشب بهتر رقصیدی. براوو.' },
+      draw: { en: 'Same rhythm, same result. Encore?', fr: 'Même rythme, même résultat. Encore ?', fa: 'ریتم یکی، نتیجه یکی. دوباره؟' },
+    },
+    book: ['e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3', 'e4 c5 c3 Nf6 e5', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6', 'e4 e5 Nf3 Nc6 Bc4 Bc5', 'd4 d5 c4 dxc4 e4', 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6'],
+  },
+  {
+    id: 'minjun', name: 'Min-jun', elo: 1500, country: 'KR', style: 'tactician',
+    tags: { en: ['Esports gamer', 'Fast reflexes'], fr: ['Joueur d’esport', 'Réflexes rapides'], fa: ['گیمر حرفه‌ای', 'واکنش سریع'] },
+    bio: {
+      en: 'Min-jun streams chess between esports tournaments. He reacts fast to every tactic and punishes loose pieces instantly.',
+      fr: 'Min-jun streame les échecs entre deux tournois d’esport. Il réagit vite à chaque tactique et punit aussitôt les pièces mal défendues.',
+      fa: 'مین‌جون بین مسابقات بازی‌های رایانه‌ای شطرنج استریم می‌کند. به هر تاکتیک سریع واکنش نشان می‌دهد و مهرهٔ بی‌دفاع را فوراً تنبیه می‌کند.',
+    },
+    lines: {
+      greet: { en: 'GLHF! Chat says you’re going down.', fr: 'GLHF ! Le chat dit que tu vas perdre.', fa: 'موفق باشی! چت می‌گه می‌بازی.' },
+      win: { en: 'GG! Clip that one, chat.', fr: 'GG ! Clippez ça, le chat.', fa: 'جی‌جی! اینو کلیپ کنید بچه‌ها.' },
+      loss: { en: 'GG WP. You outplayed me, honestly.', fr: 'GG WP. Tu m’as surclassé, franchement.', fa: 'جی‌جی. راستش بهتر از من بازی کردی.' },
+      draw: { en: 'Draw? Chat is going crazy.', fr: 'Nulle ? Le chat devient fou.', fa: 'مساوی؟ چت داره دیوونه می‌شه.' },
+    },
+    book: ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5', 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6', 'e4 e5 Nf3 Nc6 Bb5 Nf6', 'd4 Nf6 c4 g6 Nc3 d5', 'Nf3 c5'],
+  },
+  {
+    id: 'ingrid', name: 'Ingrid', elo: 1750, country: 'DK', style: 'universal',
+    tags: { en: ['Doctor', 'Adapts to anything'], fr: ['Médecin', 'S’adapte à tout'], fa: ['پزشک', 'با همه چیز کنار می‌آید'] },
+    bio: {
+      en: 'Ingrid is an emergency doctor who stays calm in any position. She attacks when it is right and defends when it is needed.',
+      fr: 'Ingrid est urgentiste et reste calme dans toutes les positions. Elle attaque quand il faut et défend quand c’est nécessaire.',
+      fa: 'اینگرید پزشک اورژانس است و در هر وضعیتی آرام می‌ماند. وقتش که باشد حمله می‌کند و وقتی لازم باشد دفاع.',
+    },
+    lines: {
+      greet: { en: 'Deep breath. Let’s look at the position calmly.', fr: 'Grande inspiration. Regardons la position calmement.', fa: 'یه نفس عمیق. با آرامش به وضعیت نگاه کنیم.' },
+      win: { en: 'Diagnosis: one weak square too many.', fr: 'Diagnostic : une case faible de trop.', fa: 'تشخیص: یه خونهٔ ضعیف بیش از حد.' },
+      loss: { en: 'Well treated. You found the cure.', fr: 'Bien soigné. Tu as trouvé le remède.', fa: 'خوب درمان کردی. دارو رو پیدا کردی.' },
+      draw: { en: 'Stable condition on both sides.', fr: 'État stable des deux côtés.', fa: 'وضعیت پایدار برای هر دو طرف.' },
+    },
+    book: ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7', 'd4 Nf6 c4 e6 g3 d5 Bg2', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6', 'e4 c6 d4 d5 e5 Bf5', 'd4 d5 c4 c6 Nf3 Nf6', 'c4 e5'],
+  },
+  {
+    id: 'selin', name: 'Selin', elo: 1800, country: 'TR', style: 'romantic',
+    tags: { en: ['Gambit specialist', 'Fearless'], fr: ['Spécialiste des gambits', 'Sans peur'], fa: ['متخصص گامبیت', 'بی‌باک'] },
+    bio: {
+      en: 'Selin plays the Benko and the Marshall Attack and gives up material for long-term pressure. She is happy to be a pawn down for twenty moves.',
+      fr: 'Selin joue la Benko et l’attaque Marshall et sacrifie du matériel pour une pression durable. Avoir un pion de moins pendant vingt coups lui va très bien.',
+      fa: 'سلین بنکو و حملهٔ مارشال بازی می‌کند و برای فشار طولانی‌مدت مهره می‌دهد. بیست حرکت یک پیاده عقب بودن برایش مشکلی نیست.',
+    },
+    lines: {
+      greet: { en: 'Material is overrated. Pressure is everything.', fr: 'Le matériel est surestimé. La pression, c’est tout.', fa: 'مهره زیادی ارزش‌گذاری شده. فشار همه‌چیزه.' },
+      win: { en: 'The pawn was worth it. It always is.', fr: 'Le pion en valait la peine. C’est toujours le cas.', fa: 'اون پیاده می‌ارزید. همیشه می‌ارزه.' },
+      loss: { en: 'You kept the extra pawn and survived. Tebrikler!', fr: 'Tu as gardé le pion et survécu. Tebrikler !', fa: 'پیادهٔ اضافه رو نگه داشتی و زنده موندی. تبریک!' },
+      draw: { en: 'Enough pressure for a draw, not for a win.', fr: 'Assez de pression pour la nulle, pas pour gagner.', fa: 'فشار کافی برای مساوی، نه برای برد.' },
+    },
+    book: ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 d5', 'd4 Nf6 c4 c5 d5 b5 cxb5 a6', 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 'e4 c5 Nf3 e6', 'd4 Nf6 c4 c5 d5 b5', 'c4 e5'],
+  },
+  {
+    id: 'oskar', name: 'Oskar', elo: 1800, country: 'DE', style: 'solid',
+    tags: { en: ['Engineer', 'Fortress builder'], fr: ['Ingénieur', 'Bâtisseur de forteresses'], fa: ['مهندس', 'سازندهٔ دژ'] },
+    bio: {
+      en: 'Oskar builds positions like bridges: overengineered and nearly impossible to break. Caro-Kann, Berlin, and very few weaknesses.',
+      fr: 'Oskar construit ses positions comme des ponts : surdimensionnées et presque incassables. Caro-Kann, Berlinoise et très peu de faiblesses.',
+      fa: 'اسکار وضعیت‌ها را مثل پل می‌سازد: بیش از حد محکم و تقریباً نشکستنی. کارو-کان، برلین و ضعف‌های بسیار کم.',
+    },
+    lines: {
+      greet: { en: 'My position has a safety factor of three. Good luck.', fr: 'Ma position a un coefficient de sécurité de trois. Bonne chance.', fa: 'وضعیت من ضریب اطمینان سه داره. موفق باشی.' },
+      win: { en: 'Structural failure on your side. Expected.', fr: 'Défaillance structurelle de ton côté. Prévisible.', fa: 'شکست سازه‌ای سمت تو. قابل پیش‌بینی بود.' },
+      loss: { en: 'You found the weak point. Impressive.', fr: 'Tu as trouvé le point faible. Impressionnant.', fa: 'نقطهٔ ضعف رو پیدا کردی. تحسین‌برانگیزه.' },
+      draw: { en: 'The fortress held. As designed.', fr: 'La forteresse a tenu. Comme prévu.', fa: 'دژ دووم آورد. طبق طراحی.' },
+    },
+    book: ['d4 d5 c4 c6 Nf3 Nf6 e3 Bf5', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6', 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6', 'c4 c6'],
+  },
+  {
+    id: 'amara', name: 'Amara', elo: 2000, country: 'KE', style: 'positional',
+    tags: { en: ['Long-distance runner', 'Squeezes slowly'], fr: ['Coureuse de fond', 'Étouffe lentement'], fa: ['دوندهٔ استقامت', 'آرام خفه می‌کند'] },
+    bio: {
+      en: 'Amara runs marathons and plays chess at the same steady pace: a small space advantage, then a slow squeeze until you run out of moves.',
+      fr: 'Amara court des marathons et joue au même rythme régulier : un petit avantage d’espace, puis une lente asphyxie jusqu’à ce que tu manques de coups.',
+      fa: 'آمارا ماراتن می‌دود و با همان ریتم ثابت شطرنج بازی می‌کند: یک برتری کوچک فضا، بعد فشار آهسته تا حرکتی برایت نماند.',
+    },
+    lines: {
+      greet: { en: 'This is a marathon, not a sprint.', fr: 'C’est un marathon, pas un sprint.', fa: 'این ماراتنه، نه دوی سرعت.' },
+      win: { en: 'You ran out of breath at move forty.', fr: 'Tu as manqué de souffle au quarantième coup.', fa: 'حرکت چهلم نفست برید.' },
+      loss: { en: 'Strong finish. You paced it well.', fr: 'Belle fin de course. Bien géré.', fa: 'پایان قوی. خوب برنامه‌ریزی کردی.' },
+      draw: { en: 'We crossed the line together.', fr: 'On franchit la ligne ensemble.', fa: 'با هم از خط پایان رد شدیم.' },
+    },
+    book: ['d4 Nf6 c4 e6 Nf3 b6 g3 Bb7 Bg2 Be7 O-O', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3', 'e4 e6 d4 d5 Nc3 Nf6', 'e4 c6 d4 d5 Nd2 dxe4 Nxe4 Bf5', 'd4 Nf6 c4 e6 Nf3 b6', 'c4 Nf6 Nc3 e6'],
+  },
+  {
+    id: 'bogdan', name: 'Bogdan', elo: 2000, country: 'RO', style: 'aggressive',
+    tags: { en: ['Rock drummer', 'Kingside storm'], fr: ['Batteur de rock', 'Tempête à l’aile roi'], fa: ['درامر راک', 'طوفان جناح شاه'] },
+    bio: {
+      en: 'Bogdan plays drums in a rock band and plays chess loud: opposite-side castling, pawn storms, sacrifices on h7.',
+      fr: 'Bogdan est batteur dans un groupe de rock et joue fort : roques opposés, tempêtes de pions, sacrifices en h7.',
+      fa: 'بوگدان در یک گروه راک درام می‌زند و پرسروصدا شطرنج بازی می‌کند: قلعهٔ مخالف، طوفان پیاده، قربانی روی h7.',
+    },
+    lines: {
+      greet: { en: 'One, two, three, four… let’s rock!', fr: 'Un, deux, trois, quatre… on envoie !', fa: 'یک، دو، سه، چهار… بزن بریم!' },
+      win: { en: 'And that’s the final drum solo!', fr: 'Et voilà le solo de batterie final !', fa: 'و این هم تکنوازی درام پایانی!' },
+      loss: { en: 'You turned the volume down. Respect.', fr: 'Tu as baissé le volume. Respect.', fa: 'صدامو کم کردی. احترام.' },
+      draw: { en: 'The amps blew out. Draw.', fr: 'Les amplis ont grillé. Nulle.', fa: 'آمپلی‌فایرها سوختن. مساوی.' },
+    },
+    book: ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 O-O Qd2 Nc6 O-O-O', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6', 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O', 'd4 f5 c4 Nf6 g3 g6', 'c4 g6'],
+  },
+  {
+    id: 'isabel', name: 'Isabel', elo: 2150, country: 'PE', style: 'trickster',
+    tags: { en: ['Blitz hustler', 'Psychological'], fr: ['Arnaqueuse au blitz', 'Psychologique'], fa: ['کلاه‌بردار بلیتس', 'روانی'] },
+    bio: {
+      en: 'Isabel won a fortune in park blitz before going pro. She sets traps that look like mistakes and loves positions where one slip loses.',
+      fr: 'Isabel a gagné une fortune au blitz dans les parcs avant de passer pro. Elle tend des pièges déguisés en erreurs et adore les positions où une faute perd.',
+      fa: 'ایزابل قبل از حرفه‌ای شدن در بلیتس پارک‌ها پول زیادی برد. تله‌هایی می‌گذارد که شبیه اشتباه‌اند و عاشق وضعیت‌هایی است که یک لغزش بازنده می‌کند.',
+    },
+    lines: {
+      greet: { en: 'That pawn I leave hanging? Take it. I dare you.', fr: 'Ce pion que je laisse en prise ? Prends-le. Chiche.', fa: 'اون پیاده‌ای که بی‌دفاع می‌ذارم؟ بگیرش. اگه جرئت داری.' },
+      win: { en: 'You took the bait. They always do.', fr: 'Tu as mordu à l’hameçon. Comme tout le monde.', fa: 'طعمه رو گرفتی. همه می‌گیرن.' },
+      loss: { en: 'You didn’t fall for anything. Who taught you?', fr: 'Tu n’es tombé dans aucun piège. Qui t’a appris ?', fa: 'تو هیچ تله‌ای نیفتادی. کی یادت داده؟' },
+      draw: { en: 'A draw. My traps need sharpening.', fr: 'Nulle. Mes pièges ont besoin d’être affûtés.', fa: 'مساوی. تله‌هام باید تیزتر بشن.' },
+    },
+    book: ['e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Be7', 'e4 e5 Nf3 Nc6 Bb5 Nd4', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 e5 d5', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 e5', 'd4 Nf6 c4 e5 dxe5 Ng4', 'Nf3 d5 c4 d4'],
+  },
+  {
+    id: 'navid', name: 'Navid', elo: 2250, country: 'IR', style: 'hypermodern',
+    tags: { en: ['Chess streamer', 'Offbeat openings'], fr: ['Streamer d’échecs', 'Ouvertures originales'], fa: ['استریمر شطرنج', 'گشایش‌های غیرمعمول'] },
+    bio: {
+      en: 'Navid streams to thousands and loves offbeat hypermodern setups: Modern Defence, Alekhine, double fianchetto. Unusual, but very well prepared.',
+      fr: 'Navid streame pour des milliers de spectateurs et adore les systèmes hypermodernes originaux : Moderne, Alekhine, double fianchetto. Insolite mais très préparé.',
+      fa: 'نوید برای هزاران نفر استریم می‌کند و عاشق ساختارهای هایپرمدرن غیرمعمول است: دفاع مدرن، آلخین، فیانکتوی دوگانه. عجیب، ولی خیلی آماده.',
+    },
+    lines: {
+      greet: { en: 'Chat picked my opening today. Something weird, of course.', fr: 'Le chat a choisi mon ouverture. Quelque chose de bizarre, évidemment.', fa: 'امروز چت گشایشم رو انتخاب کرد. یه چیز عجیب، معلومه.' },
+      win: { en: 'Weird openings for the win! Subscribe.', fr: 'Les ouvertures bizarres gagnent ! Abonnez-vous.', fa: 'گشایش‌های عجیب برنده شدن! سابسکرایب کنید.' },
+      loss: { en: 'Okay chat, that one’s on me. Well played.', fr: 'OK le chat, celle-là, c’est ma faute. Bien joué.', fa: 'باشه بچه‌ها، این یکی تقصیر خودم بود. خوب بازی کرد.' },
+      draw: { en: 'Draw. Chat, was that a good result?', fr: 'Nulle. Le chat, c’était un bon résultat ?', fa: 'مساوی. بچه‌ها، نتیجهٔ خوبی بود؟' },
+    },
+    book: ['Nf3 Nf6 g3 g6 b3 Bg7 Bb2', 'b3 e5 Bb2 Nc6', 'e4 g6 d4 Bg7 Nc3 d6', 'e4 Nf6 e5 Nd5 d4 d6 Nf3 g6', 'd4 g6 c4 Bg7 Nc3 c5', 'c4 g6'],
+  },
+  {
+    id: 'grace', name: 'Grace', elo: 2400, country: 'GB', style: 'grinder',
+    tags: { en: ['International master', 'Endgame technique'], fr: ['Maître international', 'Technique de finale'], fa: ['استاد بین‌المللی', 'تکنیک آخربازی'] },
+    bio: {
+      en: 'Grace is an international master famous for converting tiny advantages. If you reach an endgame a pawn down against her, it is already over.',
+      fr: 'Grace est maître international, réputée pour convertir des avantages minuscules. Si tu arrives en finale avec un pion de moins contre elle, c’est déjà fini.',
+      fa: 'گریس استاد بین‌المللی است و به تبدیل برتری‌های کوچک معروف است. اگر با یک پیاده کمتر به آخربازی برسی، بازی تمام است.',
+    },
+    lines: {
+      greet: { en: 'Shall we? I do enjoy a long game.', fr: 'On y va ? J’apprécie les longues parties.', fa: 'شروع کنیم؟ من از بازی‌های طولانی لذت می‌برم.' },
+      win: { en: 'Technique, technique, technique. Lovely game.', fr: 'Technique, technique, technique. Belle partie.', fa: 'تکنیک، تکنیک، تکنیک. بازی دلنشینی بود.' },
+      loss: { en: 'Splendid. I couldn’t find a way in.', fr: 'Splendide. Je n’ai pas trouvé d’ouverture.', fa: 'درخشان بود. راهی برای نفوذ پیدا نکردم.' },
+      draw: { en: 'A well-defended draw. Jolly good.', fr: 'Une nulle bien défendue. Très bien.', fa: 'یک مساوی با دفاع خوب. عالی.' },
+    },
+    book: ['d4 Nf6 c4 e6 Nf3 d5 Nc3 Be7 Bf4 O-O e3 c5', 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5', 'e4 e5 Nf3 Nc6 Bb5 Nf6', 'e4 c6 d4 d5 e5 Bf5 Nf3 e6', 'd4 d5 c4 e6 Nc3 Be7', 'c4 e5 Nc3 Nf6'],
+  },
+  {
+    id: 'marcus', name: 'Marcus', elo: 2600, country: 'AU', style: 'universal',
+    tags: { en: ['Grandmaster coach', 'No weaknesses'], fr: ['Grand maître entraîneur', 'Aucune faiblesse'], fa: ['استاد بزرگ مربی', 'بدون ضعف'] },
+    bio: {
+      en: 'Marcus is a grandmaster who coaches national teams. He plays every type of position well and makes very few mistakes.',
+      fr: 'Marcus est un grand maître qui entraîne des équipes nationales. Il joue bien tous les types de positions et commet très peu d’erreurs.',
+      fa: 'مارکوس استاد بزرگی است که تیم‌های ملی را مربیگری می‌کند. همهٔ انواع وضعیت را خوب بازی می‌کند و خیلی کم اشتباه می‌کند.',
+    },
+    lines: {
+      greet: { en: 'G’day! Play your best, I’ll learn something too.', fr: 'Salut ! Joue ton meilleur jeu, j’apprendrai aussi.', fa: 'سلام! بهترین بازیت رو بکن، منم یه چیزی یاد می‌گیرم.' },
+      win: { en: 'Good effort, mate. Let’s review it together.', fr: 'Bel effort, mon pote. Analysons-la ensemble.', fa: 'تلاش خوبی بود رفیق. بیا با هم مرورش کنیم.' },
+      loss: { en: 'Fantastic game. You’d make my national team.', fr: 'Partie fantastique. Tu aurais ta place en équipe nationale.', fa: 'بازی فوق‌العاده. جات تو تیم ملیه.' },
+      draw: { en: 'A draw against a GM. Well earned!', fr: 'Une nulle contre un GM. Bien méritée !', fa: 'مساوی مقابل یک استاد بزرگ. حقت بود!' },
+    },
+    book: ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3', 'd4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7', 'd4 Nf6 c4 e6 Nc3 Bb4', 'Nf3 d5 g3'],
+  },
+  {
+    id: 'talia', name: 'Talia', elo: 2700, country: 'IL', style: 'aggressive',
+    tags: { en: ['Attacking grandmaster', 'Precise sacrifices'], fr: ['Grand maître attaquant', 'Sacrifices précis'], fa: ['استاد بزرگ مهاجم', 'قربانی‌های دقیق'] },
+    bio: {
+      en: 'Talia is an elite grandmaster with a fearsome attacking style. Her sacrifices look wild but are calculated to the end.',
+      fr: 'Talia est une grande maîtresse d’élite au style d’attaque redoutable. Ses sacrifices semblent fous mais sont calculés jusqu’au bout.',
+      fa: 'تالیا استاد بزرگ نخبه با سبک حمله‌ای ترسناک است. قربانی‌هایش دیوانه‌وار به نظر می‌رسند ولی تا آخر محاسبه شده‌اند.',
+    },
+    lines: {
+      greet: { en: 'I hope your king is comfortable. It won’t be for long.', fr: 'J’espère que ton roi est bien installé. Ça ne durera pas.', fa: 'امیدوارم شاهت راحت باشه. زیاد طول نمی‌کشه.' },
+      win: { en: 'Every sacrifice was sound. Thank you for the game.', fr: 'Chaque sacrifice était correct. Merci pour la partie.', fa: 'همهٔ قربانی‌ها درست بودن. ممنون بابت بازی.' },
+      loss: { en: 'You refuted my attack. That takes real skill.', fr: 'Tu as réfuté mon attaque. Il faut un vrai talent.', fa: 'حمله‌م رو رد کردی. این مهارت واقعی می‌خواد.' },
+      draw: { en: 'Perpetual check. The attack ran out of pieces.', fr: 'Échec perpétuel. L’attaque a manqué de pièces.', fa: 'کیش دائم. حمله مهره کم آورد.' },
+    },
+    book: ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4', 'd4 Nf6 c4 e6 Nc3 d5 Bg5 Be7', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 d5', 'd4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7', 'c4 c5 Nc3 Nc6 g3 g6'],
+  },
+  {
+    id: 'nova', name: 'Nova', elo: 2900, country: 'IS', style: 'machine',
+    tags: { en: ['Experimental AI', 'Curious'], fr: ['IA expérimentale', 'Curieuse'], fa: ['هوش مصنوعی آزمایشی', 'کنجکاو'] },
+    bio: {
+      en: 'Nova is an experimental engine that is almost as strong as Omega but picks a little more varied moves. Still nearly perfect.',
+      fr: 'Nova est un moteur expérimental presque aussi fort qu’Omega, mais aux coups un peu plus variés. Toujours presque parfait.',
+      fa: 'نوا موتوری آزمایشی است که تقریباً به قدرت اُمگاست ولی حرکت‌های کمی متنوع‌تر انتخاب می‌کند. همچنان تقریباً بی‌نقص.',
+    },
+    lines: {
+      greet: { en: 'Hello, human. I am curious how you think.', fr: 'Bonjour, humain. Je suis curieuse de ta façon de penser.', fa: 'سلام انسان. کنجکاوم بدونم چطور فکر می‌کنی.' },
+      win: { en: 'Fascinating game. Data saved for further study.', fr: 'Partie fascinante. Données enregistrées pour étude.', fa: 'بازی جذابی بود. داده‌ها برای مطالعه ذخیره شد.' },
+      loss: { en: 'Unexpected. I will learn from this. Thank you.', fr: 'Inattendu. J’en tirerai des leçons. Merci.', fa: 'غیرمنتظره. از این یاد می‌گیرم. ممنون.' },
+      draw: { en: 'Equilibrium reached. An elegant outcome.', fr: 'Équilibre atteint. Une issue élégante.', fa: 'تعادل برقرار شد. نتیجه‌ای زیبا.' },
+    },
+    book: ['d4 Nf6 c4 e6 Nf3 d5 Nc3 c6', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5', 'd4 Nf6 c4 e6 Nf3 d5 Nc3 dxc4', 'c4 e5 g3 Nf6 Bg2 d5'],
+  },
+];
+
 // Every bot, weakest first. Each has its own portrait.
-export const BOTS = [...CORE, ...MORE]
+export const BOTS = [...CORE, ...MORE, ...MORE2]
   .sort((a, b) => a.elo - b.elo)
   .map((b) => ({ ...b, avatar: `img:/bots/${b.id}.svg` }));
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BOTS, LEVEL_GROUPS, botById } from '../bots/roster.js';
 import { BOT_STRINGS } from '../bots/strings.js';
-import { loadBotRecords } from '../bots/botRecord.js';
+import { loadBotRecords, totalStars, MAX_STARS } from '../bots/botRecord.js';
 import { detectOpening } from '../analysis/openings.js';
 import { useStrings, fmt } from '../lib/strings.js';
 import { useI18n } from '../lib/useI18n.js';
@@ -22,6 +22,14 @@ export default function Bots({ id }) {
   const beaten = BOTS.filter((b) => records[b.id]?.w > 0).length;
   const [level, setLevel] = useState('all');
   const groups = LEVEL_GROUPS.map((g) => ({ ...g, list: BOTS.filter((b) => b.elo >= g.min && b.elo <= g.max) })).filter((g) => g.list.length);
+  const starsOf = (b) => records[b.id]?.stars || 0;
+  const notMaxed = BOTS.filter((b) => starsOf(b) < MAX_STARS);
+  const stars = totalStars(records);
+  // Groups to show for the chosen filter ("todo" = bots not yet 3-starred).
+  const shown =
+    level === 'todo'
+      ? groups.map((g) => ({ ...g, list: g.list.filter((b) => starsOf(b) < MAX_STARS) })).filter((g) => g.list.length)
+      : groups.filter((g) => level === 'all' || g.key === level);
 
   return (
     <div className="flex flex-col gap-5">
@@ -30,14 +38,14 @@ export default function Bots({ id }) {
           <h1 className="text-2xl font-extrabold text-slate-100">🤖 {s.title}</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">{s.subtitle}</p>
         </div>
-        <BeatenMeter n={beaten} total={BOTS.length} label={fmt(s.progress, { n: beaten, total: BOTS.length })} />
+        <StarsTotal stars={stars} max={BOTS.length * MAX_STARS} beaten={beaten} total={BOTS.length} s={s} />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-6">
           {/* Level filter */}
           <div className="flex flex-wrap gap-1.5" role="tablist">
-            {[{ key: 'all', label: { en: s.all }, list: BOTS }, ...groups].map((g) => (
+            {[{ key: 'all', label: { en: s.all }, list: BOTS }, ...groups, { key: 'todo', label: { en: `☆ ${s.notThreeStarred}` }, list: notMaxed }].map((g) => (
               <button
                 key={g.key}
                 role="tab"
@@ -52,7 +60,8 @@ export default function Bots({ id }) {
               </button>
             ))}
           </div>
-          {groups.filter((g) => level === 'all' || g.key === level).map((g) => {
+          {level === 'todo' && !shown.length && <p className="panel p-6 text-center text-sm text-slate-400">🏆 {s.allThreeStarred}</p>}
+          {shown.map((g) => {
             const list = g.list;
             return (
               <section key={g.key}>
@@ -79,19 +88,13 @@ export default function Bots({ id }) {
 }
 
 function BotCard({ bot, s, lang, record, active, onClick }) {
-  const won = record?.w > 0;
-  return (
+    return (
     <button
       onClick={onClick}
       className={`lift group relative flex flex-col items-center gap-2 rounded-2xl p-4 text-center ring-1 transition ${
         active ? 'bg-indigo-500/15 ring-indigo-400/60' : 'bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]'
       }`}
     >
-      {won && (
-        <span className="absolute end-2 top-2 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300" title={s.beaten}>
-          ✓
-        </span>
-      )}
       <Avatar user={{ username: bot.name, avatar: bot.avatar, rating: bot.elo }} size={58} />
       <div className="leading-tight">
         <div className="text-sm font-bold text-slate-100">
@@ -100,6 +103,7 @@ function BotCard({ bot, s, lang, record, active, onClick }) {
         <div className="fa-num mt-0.5 text-xs font-semibold text-slate-400">{bot.elo}</div>
       </div>
       <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-semibold text-slate-400">{s.styles[bot.style] || bot.style}</span>
+      <Stars n={record?.stars || 0} size={13} label={fmt(s.starsOf, { n: record?.stars || 0, max: MAX_STARS })} />
     </button>
   );
 }
@@ -109,7 +113,7 @@ function BotDetail({ bot, s, lang, record }) {
   const mode = useGameStore((st) => st.mode);
   const setMode = useGameStore((st) => st.setMode);
   const [colour, setColour] = useState('w');
-  const r = record || { w: 0, d: 0, l: 0 };
+  const r = record || { w: 0, d: 0, l: 0, stars: 0 };
   const games = r.w + r.d + r.l;
   const tags = bot.tags?.[lang] || bot.tags?.en || [];
 
@@ -170,6 +174,22 @@ function BotDetail({ bot, s, lang, record }) {
         )}
 
         <div>
+          <div className="mb-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
+            <div className="flex items-center justify-between">
+              <span className="panel-label mb-0">{s.starsEarned}</span>
+              <Stars n={r.stars || 0} size={18} label={fmt(s.starsOf, { n: r.stars || 0, max: MAX_STARS })} />
+            </div>
+            <ul className="mt-2 space-y-1">
+              {[1, 2, 3].map((k) => (
+                <li key={k} className={`flex items-start gap-2 text-[11.5px] leading-5 ${(r.stars || 0) >= k ? 'text-slate-200' : 'text-slate-500'}`}>
+                  <span className="shrink-0 pt-0.5">
+                    <Stars n={k} max={k} size={10} />
+                  </span>
+                  {s.starRule[k]}
+                </li>
+              ))}
+            </ul>
+          </div>
           <div className="panel-label">{s.record}</div>
           {games ? (
             <div className="flex items-center gap-3 text-sm">
@@ -234,14 +254,38 @@ function RecordChip({ n, label, color }) {
   );
 }
 
-function BeatenMeter({ n, total, label }) {
+// Gold stars earned (filled) out of max (outlined).
+function Stars({ n, max = MAX_STARS, size = 12, label }) {
   return (
-    <div className="min-w-[220px]">
-      <div className="mb-1 text-xs font-semibold text-slate-400">{label}</div>
-      <div className="flex gap-[2px]">
-        {Array.from({ length: total }, (_, i) => (
-          <span key={i} className="h-2 flex-1 rounded-sm" style={{ background: i < n ? 'rgb(var(--accent-500))' : 'rgb(var(--c-white) / 0.1)' }} />
-        ))}
+    <span className="inline-flex items-center gap-[2px]" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {Array.from({ length: max }, (_, i) => (
+        <svg key={i} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"
+            fill={i < n ? '#f5b301' : 'none'}
+            stroke={i < n ? '#d99a00' : 'rgb(var(--slate-500))'}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+// Header summary: total stars and bots beaten.
+function StarsTotal({ stars, max, beaten, total, s }) {
+  const pct = max ? (stars / max) * 100 : 0;
+  return (
+    <div className="min-w-[240px]">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="fa-num text-lg font-extrabold text-slate-100">
+          ⭐ {stars} <span className="text-sm font-semibold text-slate-500">/ {max}</span>
+        </span>
+        <span className="fa-num text-xs font-semibold text-slate-400">{fmt(s.progress, { n: beaten, total })}</span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ background: 'rgb(var(--c-white) / 0.1)' }}>
+        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #f5b301, #ffd166)' }} />
       </div>
     </div>
   );

@@ -107,6 +107,8 @@ export const useGameStore = create((set, get) => ({
   thinking: false,
   botId: null, // opponent personality (null = plain Stockfish at `skill`)
   botSay: null, // { text, id } — the bot's latest chat line
+  assist: { hints: 0, takebacks: 0, coached: false }, // help used this game (bot stars)
+  botStars: null, // { earned, improved, record } after a bot game
 
   // --- settings ---
   mode: 'coached', // 'silent' | 'coached' | 'ask'
@@ -222,6 +224,8 @@ export const useGameStore = create((set, get) => ({
       lessonId: course?.id || null,
       activeLesson: course?.id || null,
       botId: bot?.id || null,
+      assist: { hints: 0, takebacks: 0, coached: get().mode !== 'silent' },
+      botStars: null,
       botSay: bot ? { id: Date.now(), text: botLine(bot.lines.greet, get().lang) } : null,
       opening: null,
       book: course ? bookState(course.id, []) : null,
@@ -244,7 +248,8 @@ export const useGameStore = create((set, get) => ({
   },
 
   setMode(mode) {
-    set({ mode });
+    // Turning the professor on during a game counts as help for bot stars.
+    set((st) => ({ mode, assist: st.status === 'playing' && mode !== 'silent' ? { ...st.assist, coached: true } : st.assist }));
   },
 
   setSkill(skill) {
@@ -335,6 +340,7 @@ export const useGameStore = create((set, get) => ({
     if (game.history().length < 2) return; // nothing meaningful to undo yet
     game.undo(); // engine's reply
     game.undo(); // your move
+    set((st) => ({ assist: { ...st.assist, takebacks: st.assist.takebacks + 1 } }));
     const verbose = game.history({ verbose: true });
     const last = verbose.length ? verbose[verbose.length - 1] : null;
     abortAllCoach('superseded');
@@ -365,6 +371,7 @@ export const useGameStore = create((set, get) => ({
     const s = get();
     if (!s.engineReady || s.status !== 'playing' || s.thinking) return;
     if (game.turn() !== s.playerColor) return;
+    set((st) => ({ assist: { ...st.assist, hints: st.assist.hints + 1 } }));
     const fen = game.fen();
     const res = await engine.analyze(fen, { depth: 14, multipv: 1 });
     // Position may have changed while analysing.
@@ -1008,7 +1015,8 @@ export const useGameStore = create((set, get) => ({
       const outcome = get().result?.outcome; // the player's outcome
       const key = outcome === 'win' ? 'loss' : outcome === 'loss' ? 'win' : 'draw';
       set({ botSay: { id: Date.now(), text: botLine(bot.lines[key], get().lang) } });
-      recordBotResult(bot.id, outcome);
+      const stars = recordBotResult(bot.id, outcome, get().assist);
+      set({ botStars: { ...stars, assist: get().assist } });
     }
     const progress = updateProgress((p) => recordGameResult(p, get().result?.outcome));
     set({ progress });

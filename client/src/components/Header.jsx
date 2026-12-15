@@ -5,18 +5,61 @@ import { useAuthStore } from '../store/authStore.js';
 import LanguageToggle from './LanguageToggle.jsx';
 import SettingsMenu from './SettingsMenu.jsx';
 import Avatar from './ui/Avatar.jsx';
+import { useStrings } from '../lib/strings.js';
 
+// Main sections. Play and Learn open a menu of their pages.
 const NAV = [
-  ['home', '/'],
-  ['train', '/train'],
-  ['bots', '/bots'],
-  ['openings', '/openings'],
-  ['play', '/play'],
-  ['puzzles', '/puzzles'],
-  ['learn', '/learn'],
-  ['classics', '/classics'],
-  ['leaderboard', '/leaderboard'],
+  { key: 'home', path: '/' },
+  {
+    key: 'play',
+    items: [
+      { key: 'bots', path: '/bots', icon: '🤖' },
+      { key: 'train', path: '/train', icon: '🎓' },
+      { key: 'online', path: '/play', icon: '⚔️', sections: ['play', 'game'] },
+    ],
+  },
+  { key: 'puzzles', path: '/puzzles' },
+  {
+    key: 'learn',
+    items: [
+      { key: 'lessons', path: '/learn', icon: '📚', sections: ['learn'] },
+      { key: 'openings', path: '/openings', icon: '📖' },
+      { key: 'classics', path: '/classics', icon: '🏛️' },
+    ],
+  },
+  { key: 'leaderboard', path: '/leaderboard' },
 ];
+
+const MENU_STRINGS = {
+  en: {
+    groups: { play: 'Play', learn: 'Learn' },
+    bots: ['Bots', '54 personalities, earn stars'],
+    train: ['Train with the professor', 'Stockfish opponent, coached moves'],
+    online: ['Play online', 'Rated games against people'],
+    lessons: ['Tactics lessons', 'Forks, pins, mates, endgames'],
+    openings: ['Openings', '46 systems, drills and traps'],
+    classics: ['Famous games', 'Masterpieces explained'],
+  },
+  fr: {
+    groups: { play: 'Jouer', learn: 'Apprendre' },
+    bots: ['Bots', '54 personnalités, gagne des étoiles'],
+    train: ['S’entraîner avec le professeur', 'Contre Stockfish, coups commentés'],
+    online: ['Jouer en ligne', 'Parties classées contre des joueurs'],
+    lessons: ['Leçons de tactique', 'Fourchettes, clouages, mats, finales'],
+    openings: ['Ouvertures', '46 systèmes, exercices et pièges'],
+    classics: ['Parties célèbres', 'Chefs-d’œuvre expliqués'],
+  },
+  fa: {
+    groups: { play: 'بازی', learn: 'آموزش' },
+    bots: ['ربات‌ها', '۵۴ شخصیت، ستاره جمع کن'],
+    train: ['تمرین با استاد', 'حریف استاکفیش، با تحلیل حرکت‌ها'],
+    online: ['بازی آنلاین', 'بازی‌های رسمی با دیگران'],
+    lessons: ['درس‌های تاکتیک', 'چنگال، آچمز، مات، آخربازی'],
+    openings: ['گشایش‌ها', '۴۶ سیستم، تمرین و تله'],
+    classics: ['بازی‌های مشهور', 'شاهکارها با توضیح'],
+  },
+};
+
 
 export default function Header({ health, section }) {
   const { t } = useI18n();
@@ -33,10 +76,27 @@ export default function Header({ health, section }) {
     return () => document.removeEventListener('mousedown', close);
   }, [menu]);
 
-  const active = (key) => key === section || (key === 'play' && section === 'game');
+  const ms = useStrings(MENU_STRINGS);
+  const [open, setOpen] = useState(null); // open group key
+  const navRef = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => navRef.current && !navRef.current.contains(e.target) && setOpen(null);
+    const esc = (e) => e.key === 'Escape' && setOpen(null);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  useEffect(() => setOpen(null), [section]);
+
+  const itemActive = (it) => (it.sections || [it.path.slice(1)]).includes(section);
+  const active = (n) => (n.items ? n.items.some(itemActive) : n.key === (section || 'home') || (n.path === '/' && !section));
 
   return (
-    <header className="mx-auto mb-5 flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
+    <header className="relative z-40 mx-auto mb-5 flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-5">
         <button onClick={() => navigate('/')} className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-400 via-violet-500 to-fuchsia-600 text-xl shadow-glow">
@@ -49,18 +109,56 @@ export default function Header({ health, section }) {
             <div className="text-[11px] text-slate-400">{t.headerSubtitle}</div>
           </div>
         </button>
-        <nav className="thin-scroll flex max-w-[calc(100vw-2rem)] items-center gap-1 overflow-x-auto rounded-2xl bg-ink-800/70 p-1 ring-1 ring-white/10 backdrop-blur">
-          {NAV.map(([key, path]) => (
-            <button
-              key={key}
-              onClick={() => navigate(path)}
-              className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-semibold transition ${
-                active(key) ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {t.nav[key]}
-            </button>
-          ))}
+        <nav ref={navRef} className="flex items-center gap-1 rounded-2xl bg-ink-800/70 p-1 ring-1 ring-white/10 backdrop-blur">
+          {NAV.map((n) =>
+            n.items ? (
+              <div key={n.key} className="relative">
+                <button
+                  onClick={() => setOpen(open === n.key ? null : n.key)}
+                  aria-expanded={open === n.key}
+                  aria-haspopup="menu"
+                  className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-semibold transition ${
+                    active(n) || open === n.key ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {ms.groups[n.key]}
+                  <svg width="10" height="10" viewBox="0 0 10 10" className={`transition ${open === n.key ? 'rotate-180' : ''}`} aria-hidden="true">
+                    <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                </button>
+                {open === n.key && (
+                  <div role="menu" className="pop-in absolute start-0 top-full z-50 mt-2 w-72 rounded-2xl bg-ink-800 p-1.5 shadow-card ring-1 ring-white/10">
+                    {n.items.map((it) => (
+                      <button
+                        key={it.key}
+                        role="menuitem"
+                        onClick={() => navigate(it.path)}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition ${
+                          itemActive(it) ? 'bg-indigo-500/15' : 'hover:bg-white/5'
+                        }`}
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-lg">{it.icon}</span>
+                        <span className="min-w-0 leading-tight">
+                          <span className="block text-sm font-bold text-slate-100">{ms[it.key][0]}</span>
+                          <span className="block truncate text-xs text-slate-400">{ms[it.key][1]}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                key={n.key}
+                onClick={() => navigate(n.path)}
+                className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-semibold transition ${
+                  active(n) ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {t.nav[n.key]}
+              </button>
+            )
+          )}
         </nav>
       </div>
 

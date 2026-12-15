@@ -69,6 +69,22 @@ const HAIR = {
     back: '',
     front: (c) => `<path d="M42 56C40 36 52 27 66 27C80 27 89 36 86 56C84 46 78 38 66 37C56 37 46 44 42 56Z" fill="${c}"/><path d="M52 34C60 30 72 30 80 36" stroke="${shade(c, 0.25)}" stroke-width="1.6" fill="none"/>`,
   },
+  braids: {
+    back: (c) => `<path d="M40 52C34 70 36 96 42 106L50 106C46 90 46 70 48 54ZM88 52C94 70 92 96 86 106L78 106C82 90 82 70 80 54Z" fill="${c}"/><g fill="${shade(c, 0.3)}"><rect x="41" y="100" width="9" height="4" rx="2"/><rect x="78" y="100" width="9" height="4" rx="2"/></g>`,
+    front: (c) => `<path d="M42 58C40 37 52 29 64 29C77 29 88 37 86 58C83 46 74 40 64 38C54 40 45 46 42 58Z" fill="${c}"/><path d="M64 30V39" stroke="${shade(c, 0.25)}" stroke-width="1.4"/>`,
+  },
+  pigtails: {
+    back: (c) => `<g fill="${c}"><ellipse cx="34" cy="56" rx="8" ry="11"/><ellipse cx="94" cy="56" rx="8" ry="11"/></g><g fill="${shade(c, 0.35)}"><circle cx="40" cy="50" r="2.6"/><circle cx="88" cy="50" r="2.6"/></g>`,
+    front: (c) => `<path d="M42 58C40 37 52 29 65 29C78 29 88 37 86 58C83 46 76 40 64 40C52 40 45 46 42 58Z" fill="${c}"/>`,
+  },
+  mohawk: {
+    back: '',
+    front: (c) => `<path d="M43 54C42 40 52 33 64 33C76 33 86 40 85 54C82 46 76 42 64 42C52 42 46 46 43 54Z" fill="${c}" opacity=".45"/><path d="M58 42C56 30 60 17 64 13C68 17 72 30 70 42Z" fill="${c}"/>`,
+  },
+  buzz: {
+    back: '',
+    front: (c) => `<path d="M42 56C41 38 52 31 64 31C76 31 87 38 86 56C84 46 77 40 64 40C52 40 44 46 42 56Z" fill="${c}" opacity=".8"/>`,
+  },
   topknot: {
     back: (c) => `<ellipse cx="64" cy="27" rx="8" ry="7" fill="${c}"/>`,
     front: (c) => `<path d="M42 58C41 38 52 31 64 31C76 31 87 38 86 58C84 50 80 46 76 45L52 45C48 46 44 50 42 58Z" fill="${c}"/>`,
@@ -140,6 +156,7 @@ const HAT = {
   beanie: (c) => `<path d="M41 50C40 31 52 24 64 24C76 24 88 31 87 50Z" fill="${c}"/><rect x="40" y="44" width="48" height="8" rx="3" fill="${shade(c, -0.2)}"/><circle cx="64" cy="22" r="4.5" fill="${shade(c, 0.3)}"/>`,
   fedora: (c) => `<path d="M48 40C47 28 56 24 64 26C72 24 81 28 80 40Z" fill="${c}"/><rect x="47" y="35" width="34" height="5" fill="${shade(c, -0.35)}"/><ellipse cx="64" cy="41" rx="27" ry="4.5" fill="${shade(c, -0.15)}"/>`,
   tophat: (c) => `<rect x="49" y="10" width="30" height="28" rx="2" fill="${c}"/><rect x="49" y="31" width="30" height="5" fill="#9b1c1c"/><ellipse cx="64" cy="39" rx="25" ry="4" fill="${c}"/>`,
+  kufi: (c) => `<path d="M46 40C46 30 54 26 64 26C74 26 82 30 82 40Z" fill="${c}"/><path d="M47 36H81" stroke="${shade(c, 0.3)}" stroke-width="1.4"/>`,
   headband: (c) => `<path d="M42 48C50 42 78 42 86 48L86 53C78 47 50 47 42 53Z" fill="${c}"/>`,
 };
 
@@ -200,6 +217,16 @@ function person(s) {
 // ---------- machines ----------
 function robot(s) {
   const m = s.metal;
+  if (s.round)
+    return wrap(
+      `<rect width="128" height="128" fill="${s.bg}"/><circle cx="64" cy="64" r="54" fill="${shade(s.bg, 0.12)}"/>` +
+        `<path d="M14 128C16 106 36 94 64 94C92 94 112 106 114 128Z" fill="${shade(m, -0.4)}"/><path d="M40 112H88" stroke="${s.glow}" stroke-width="2" opacity=".7"/>` +
+        `<rect x="57" y="82" width="14" height="14" fill="${shade(m, -0.5)}"/>` +
+        `<path d="M48 30L42 16M80 30L86 16" stroke="${shade(m, -0.3)}" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="15" r="3.5" fill="${s.glow}"/><circle cx="86" cy="15" r="3.5" fill="${s.glow}"/>` +
+        `<circle cx="64" cy="56" r="30" fill="${m}"/><path d="M38 46C44 30 84 30 90 46" stroke="${shade(m, 0.3)}" stroke-width="5" fill="none" stroke-linecap="round"/>` +
+        `<rect x="40" y="48" width="48" height="16" rx="8" fill="#0b1020"/><rect x="46" y="53" width="36" height="6" rx="3" fill="${s.glow}"/>` +
+        `<path d="M54 74Q64 79 74 74" stroke="${shade(m, -0.45)}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
+    );
   return wrap(
     `<rect width="128" height="128" fill="${s.bg}"/><circle cx="64" cy="64" r="54" fill="${shade(s.bg, 0.12)}"/>` +
       `<path d="M14 128C16 106 36 94 64 94C92 94 112 106 114 128Z" fill="${shade(m, -0.35)}"/><rect x="56" y="80" width="16" height="16" fill="${shade(m, -0.45)}"/>` +
@@ -257,6 +284,30 @@ const SPECS = {
   theo: { bg: '#219ebc', skin: 's2', hair: 'side', hairColor: H.chestnut, eyes: 'normal', brows: 'flat', mouth: 'calm', glasses: 'round', glassesColor: '#023047', cloth: '#023047', clothType: 'sweater', accent: '#8ecae6' },
   darius: { bg: '#d4a017', skin: 's4', hair: 'short', hairColor: H.black, eyes: 'normal', brows: 'angry', mouth: 'neutral', beard: '#1f1712', cloth: '#7f1d1d', clothType: 'suit', accent: '#fbbf24', pattern: 'squares' },
   babak: { bg: '#6d597a', skin: 's3', hair: 'receding', hairColor: H.grey, eyes: 'sleepy', brows: 'flat', mouth: 'smile', beard: '#9ca3af', glasses: 'square', glassesColor: '#1f2937', cloth: '#355070', clothType: 'jacket', accent: '#eaac8b', wrinkles: true },
+  tilda: { bg: '#f9c6d0', skin: 's1', hair: 'bun', hairColor: H.white, eyes: 'happy', brows: 'flat', mouth: 'smile', glasses: 'round', glassesColor: '#9d174d', wrinkles: true, cloth: '#c9184a', clothType: 'sweater', accent: '#ffccd5' },
+  nico: { bg: '#80ed99', skin: 's3', hair: 'short', hairColor: H.black, eyes: 'wide', brows: 'raised', mouth: 'grin', cloth: '#ffffff', clothType: 'jersey', accent: '#0096c7', hat: 'headband', hatColor: '#e63946' },
+  farid: { bg: '#e9d8a6', skin: 's3', hair: 'receding', hairColor: H.black, eyes: 'happy', brows: 'raised', mouth: 'grin', mustache: '#1f1712', cloth: '#005f73', clothType: 'shirt', accent: '#94d2bd', hat: 'kufi', hatColor: '#ae2012' },
+  maya: { bg: '#ffadad', skin: 's4', hair: 'braids', hairColor: H.black, eyes: 'wide', brows: 'raised', mouth: 'open', earrings: '#ffd166', cloth: '#ffd6a5', clothType: 'tee', pin: '#9b5de5' },
+  sami: { bg: '#a2d2ff', skin: 's1', hair: 'side', hairColor: H.platinum, eyes: 'sleepy', brows: 'worried', mouth: 'calm', cloth: '#3d5a80', clothType: 'hoodie', accent: '#e0fbfc' },
+  bea: { bg: '#ffc8dd', skin: 's2', hair: 'pigtails', hairColor: H.ginger, eyes: 'wink', brows: 'raised', mouth: 'smirk', freckles: true, cloth: '#7209b7', clothType: 'jacket', accent: '#f72585' },
+  tomas: { bg: '#48cae4', skin: 's3', hair: 'curly', hairColor: H.grey, eyes: 'happy', brows: 'flat', mouth: 'smile', beard: '#9ca3af', cloth: '#023e8a', clothType: 'sweater', accent: '#caf0f8', hat: 'beanie', hatColor: '#1d3557' },
+  aisha: { bg: '#ffb703', skin: 's6', hair: 'afro', hairColor: H.black, eyes: 'normal', brows: 'arched', mouth: 'smile', glasses: 'square', glassesColor: '#111827', earrings: '#ffd166', cloth: '#219ebc', clothType: 'shirt', accent: '#ffffff' },
+  leo: { bg: '#cdb4db', skin: 's2', hair: 'wavy', hairColor: H.brown, eyes: 'sleepy', brows: 'raised', mouth: 'smirk', stubble: '#3b2416', cloth: '#283618', clothType: 'jacket', accent: '#dda15e', hat: 'beret', hatColor: '#111827' },
+  parisa: { bg: '#caffbf', skin: 's2', hair: 'none', scarf: '#3a5a40', eyes: 'normal', brows: 'arched', mouth: 'calm', glasses: 'round', glassesColor: '#1f2937', cloth: '#588157', clothType: 'jacket', accent: '#dad7cd' },
+  dmitri: { bg: '#d6ccc2', skin: 's1', hair: 'short', hairColor: H.brown, eyes: 'normal', brows: 'flat', mouth: 'neutral', beard: '#5b3a24', glasses: 'square', glassesColor: '#1f2937', cloth: '#6b705c', clothType: 'sweater', accent: '#a5a58d' },
+  lucia: { bg: '#ff595e', skin: 's3', hair: 'wavy', hairColor: H.black, eyes: 'wide', brows: 'arched', mouth: 'grin', earrings: '#ffd166', cloth: '#ffca3a', clothType: 'vneck', pin: '#ff006e' },
+  minjun: { bg: '#4cc9f0', skin: 's2', hair: 'side', hairColor: H.blue, eyes: 'normal', brows: 'raised', mouth: 'smirk', headphones: '#111827', cloth: '#14213d', clothType: 'hoodie', accent: '#fca311' },
+  ingrid: { bg: '#e0e1dd', skin: 's1', hair: 'braids', hairColor: H.blonde, eyes: 'normal', brows: 'flat', mouth: 'smile', cloth: '#1b263b', clothType: 'sweater', accent: '#e0e1dd' },
+  selin: { bg: '#9d4edd', skin: 's3', hair: 'long', hairColor: H.chestnut, eyes: 'wink', brows: 'arched', mouth: 'smile', earrings: '#e5e7eb', cloth: '#240046', clothType: 'vneck' },
+  oskar: { bg: '#90a955', skin: 's1', hair: 'buzz', hairColor: H.blonde, eyes: 'normal', brows: 'flat', mouth: 'neutral', stubble: '#7a5a2a', glasses: 'square', glassesColor: '#111827', cloth: '#31572c', clothType: 'shirt', accent: '#ecf39e' },
+  amara: { bg: '#06d6a0', skin: 's5', hair: 'bun', hairColor: H.black, eyes: 'normal', brows: 'arched', mouth: 'calm', earrings: '#ffd166', cloth: '#073b4c', clothType: 'jacket', accent: '#ffd166' },
+  bogdan: { bg: '#d00000', skin: 's1', hair: 'mohawk', hairColor: H.black, eyes: 'normal', brows: 'angry', mouth: 'grin', beard: '#1f1712', cloth: '#370617', clothType: 'jacket', accent: '#ffba08' },
+  isabel: { bg: '#fcbf49', skin: 's3', hair: 'bob', hairColor: H.black, eyes: 'normal', brows: 'arched', mouth: 'smirk', glasses: 'shades', glassesColor: '#111', cloth: '#003049', clothType: 'suit', accent: '#d62828' },
+  navid: { bg: '#3a0ca3', skin: 's3', hair: 'side', hairColor: H.black, eyes: 'happy', brows: 'raised', mouth: 'smile', stubble: '#1f1712', glasses: 'round', glassesColor: '#d4a017', cloth: '#f72585', clothType: 'tee', hat: 'beanie', hatColor: '#4361ee' },
+  grace: { bg: '#a3b18a', skin: 's1', hair: 'ponytail', hairColor: H.auburn, eyes: 'normal', brows: 'flat', mouth: 'calm', glasses: 'round', glassesColor: '#344e41', cloth: '#344e41', clothType: 'suit', accent: '#dad7cd' },
+  marcus: { bg: '#577590', skin: 's5', hair: 'buzz', hairColor: H.black, eyes: 'happy', brows: 'flat', mouth: 'smile', beard: '#9ca3af', cloth: '#264653', clothType: 'jacket', accent: '#e9c46a' },
+  talia: { bg: '#ef476f', skin: 's2', hair: 'curly', hairColor: H.black, eyes: 'normal', brows: 'angry', mouth: 'grin', earrings: '#e5e7eb', cloth: '#118ab2', clothType: 'jacket', accent: '#ffd166' },
+  nova: { robot: true, round: true, bg: '#2e1065', metal: '#c4b5fd', glow: '#22d3ee' },
   atlas: { robot: true, bg: '#1e293b', metal: '#94a3b8', glow: '#38bdf8' },
   omega: { orb: true, bg: '#0b0f1a', glow: '#f43f5e', glow2: '#a78bfa' },
 };

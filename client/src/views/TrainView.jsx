@@ -16,6 +16,8 @@ import ProgressPanel from '../components/ProgressPanel.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import { botById } from '../bots/roster.js';
 import { flag } from './profile/strings.js';
+import { Star } from '../components/SessionSummary.jsx';
+import { starsForWin, MAX_STARS } from '../bots/botRecord.js';
 
 // Training with the professor: play Stockfish (free game or opening lesson)
 // with live coaching. The game keeps running if you visit another screen.
@@ -101,6 +103,9 @@ function PlayerTag({ edge, t }) {
 function BotTag({ bot }) {
   const say = useGameStore((s) => s.botSay);
   const thinking = useGameStore((s) => s.thinking);
+  const assist = useGameStore((s) => s.assist);
+  const status = useGameStore((s) => s.status);
+  const maxStars = starsForWin(assist);
   return (
     <div className="flex items-start justify-between gap-3 px-1">
       <div className="flex min-w-0 items-start gap-2.5">
@@ -118,7 +123,14 @@ function BotTag({ bot }) {
           )}
         </div>
       </div>
-      <div dir="ltr" className="pt-1">
+      <div dir="ltr" className="flex flex-col items-end gap-1 pt-1">
+        {status === 'playing' && (
+          <span className="flex items-center gap-0.5" title={`Max ${maxStars}/${MAX_STARS}`}>
+            {Array.from({ length: MAX_STARS }, (_, i) => (
+              <Star key={i} on={i < maxStars} size={13} />
+            ))}
+          </span>
+        )}
         <CapturedPieces edge="top" />
       </div>
     </div>

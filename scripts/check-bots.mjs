@@ -20,7 +20,7 @@ for (const b of BOTS) {
   const tag = `bot ${b.id}`;
   if (ids.has(b.id)) err(`${tag}: duplicate id`);
   ids.add(b.id);
-  if (!(b.elo > prevElo)) err(`${tag}: elo ${b.elo} not ascending`);
+  if (!(b.elo >= prevElo)) err(`${tag}: elo ${b.elo} not in order`); // equal ratings allowed
   prevElo = b.elo;
   if (!STYLES.includes(b.style)) err(`${tag}: unknown style ${b.style}`);
   if (!/^[A-Z]{2}$/.test(b.country || '')) err(`${tag}: bad country`);
