@@ -30,7 +30,7 @@ main() {
     const s = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     new DatabaseSync("/app/data/chessmentor.db").exec(`VACUUM INTO '"'"'/app/data/backups/deploy-${s}.sqlite'"'"'`);
   ' 2>/dev/null || true
-  ls -1t "$home"/backups/deploy-*.sqlite 2>/dev/null | tail -n +21 | xargs -r rm -f
+  { ls -1t "$home"/backups/deploy-*.sqlite 2>/dev/null || true; } | tail -n +21 | xargs -r rm -f
 
   git reset -q --hard origin/main
   docker compose -f deploy/docker-compose.yml -p chessmentor up -d --build >> "$home/deploy.log" 2>&1
