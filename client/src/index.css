@@ -198,3 +198,10 @@ html[data-texture='paper'] .panel { backdrop-filter: none; }
   unicode-bidi: plaintext;
   text-align: start;
 }
+
+/* Board annotations: a breathing glow (good moves, solved retries) and a pop-in badge. */
+@keyframes ann-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.ann-pulse { animation: ann-pulse 1.6s ease-in-out infinite; }
+@keyframes ann-pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+.ann-pop { transform-box: fill-box; transform-origin: center; animation: ann-pop 0.35s ease-out both; }
+html[data-motion='off'] .ann-pulse, html[data-motion='off'] .ann-pop { animation: none; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import BoardAnnotations from './BoardAnnotations.jsx';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import { usePrefs } from '../../store/prefsStore.js';
@@ -41,6 +42,7 @@ function checkSquare(fen) {
 //   fen, orientation ('white'|'black'), arrows ([[from,to,color]]), lastMove ({from,to})
 //   interactive (bool), legalTargets(square) -> [{to, capture}], onMove(from,to) -> bool
 //   markSquares ({ [square]: style }) extra square styles (e.g. a threatened piece)
+//   annotations: teaching visuals drawn over the board (see BoardAnnotations.jsx)
 export default function ChessBoardView({
   fen,
   orientation = 'white',
@@ -50,6 +52,7 @@ export default function ChessBoardView({
   legalTargets = () => [],
   onMove = () => false,
   markSquares = null,
+  annotations = null,
 }) {
   const [selected, setSelected] = useState(null);
   const [hints, setHints] = useState([]);
@@ -126,6 +129,7 @@ export default function ChessBoardView({
       ref={wrapRef}
       className="board-ltr w-full rounded-2xl bg-gradient-to-b from-white/[0.06] to-transparent p-2 ring-1 ring-white/10"
     >
+      <div className="relative" style={{ width: boardWidth, height: boardWidth }}>
       <Chessboard
         position={fen}
         boardWidth={boardWidth}
@@ -149,6 +153,8 @@ export default function ChessBoardView({
         customDropSquareStyle={{ boxShadow: 'inset 0 0 0 4px rgba(255,255,255,0.75)' }}
         animationDuration={animations ? moveSpeed : 0}
       />
+      <BoardAnnotations annotations={annotations} orientation={orientation} />
+      </div>
     </div>
   );
 }

@@ -12,6 +12,8 @@ import EvalGraph from '../components/EvalGraph.jsx';
 import { useStrings, fmt } from '../lib/strings.js';
 import { REVIEW_STRINGS } from '../analysis/reviewStrings.js';
 import { useMoveSounds } from '../lib/useMoveSounds.js';
+import { moveInsights, QUALITY_BADGE, COLORS } from '../analysis/insights.js';
+import { Chess } from 'chess.js';
 import { PROFILE_STRINGS } from './profile/strings.js';
 import { DepthSwitch } from '../components/SettingsMenu.jsx';
 import { resultLabel } from './OnlineGame.jsx';
@@ -140,12 +142,36 @@ export default function AnalysisView({ kind, id }) {
   // Stepping through the game (moves you play yourself make their own sound).
   useMoveSounds(a.moves, a.ply, { enabled: a.status === 'ready' && !a.variation && !a.retry });
   const exploring = !!a.variation || !!a.retry;
-  const arrows = useMemo(() => {
-    if (!m || a.variation || a.retry) return [];
-    const out = [];
-    if (!m.isBest && m.bestUci) out.push([m.bestUci.slice(0, 2), m.bestUci.slice(2, 4), 'rgba(34,197,94,0.9)']);
-    return out;
-  }, [m, a.variation, a.retry]);
+  const [layers, setLayers] = useReviewLayers();
+
+  // Teaching visuals for the selected game move (badge, glow, best move,
+  // threat, controlled squares, next moves) and short observations.
+  const insight = useMemo(() => {
+    if (!m || exploring || !a.analysis) return null;
+    return moveInsights(m, a.analysis.fens[a.ply - 1], a.analysis.fens[a.ply], layers);
+  }, [m, exploring, a.analysis, a.ply, layers]);
+
+  // A move you try yourself (or a retry answer): its verdict glows on the board.
+  const tryMark = useMemo(() => {
+    if (!a.variation?.user) return null;
+    const cur = a.currentTry();
+    const j = cur && a.judgements[cur.key];
+    if (!cur || !j) return null;
+    const solved = a.retry?.status === 'solved';
+    const qKey = solved || (j.key === 'good' && j.isBest) ? 'best' : j.key;
+    const badge = QUALITY_BADGE[qKey] || QUALITY_BADGE.good;
+    const ann = { glows: [{ square: cur.mv.to, color: badge.color, pulse: qKey === 'best' || qKey === 'brilliant' }], badges: [{ square: cur.mv.to, ...badge }], arrows: [], control: [], rings: [], marks: [] };
+    if (!j.isBest && j.bestSan && !a.retry) {
+      try {
+        const b = new Chess(cur.fenBefore).move(j.bestSan);
+        ann.arrows.push({ from: b.from, to: b.to, color: COLORS.best, width: 14, opacity: 0.85 });
+      } catch {
+        /* ignore */
+      }
+    }
+    return ann;
+  }, [a.variation, a.retry, a.judgements, a]);
+  const annotations = insight?.annotations || tryMark;
 
   // Eval shown on the bar: the selected position (or the start).
   // While exploring, the bar follows Stockfish on the shown position.
@@ -196,8 +222,8 @@ export default function AnalysisView({ kind, id }) {
               <ChessBoardView
                 fen={fen}
                 orientation={orientation}
-                arrows={arrows}
                 lastMove={m && !a.variation && !a.retry ? { from: m.from, to: m.to } : null}
+                annotations={annotations}
                 interactive={a.status === 'ready'}
                 legalTargets={(sq) => a.legalTargets(sq)}
                 onMove={(from, to) => a.playMove(from, to)}
@@ -206,6 +232,9 @@ export default function AnalysisView({ kind, id }) {
             </div>
           </div>
         </div>
+
+        {/* what to draw on the board for the selected move */}
+        {m && !exploring && <LayerChips layers={layers} setLayers={setLayers} rs={rs} />}
 
         {/* navigation */}
         <div className="mt-3 flex items-center justify-center gap-1" dir="ltr">
@@ -269,7 +298,7 @@ export default function AnalysisView({ kind, id }) {
             ) : a.variation ? (
               <ExplorePanel a={a} t={t} rs={rs} me={me} />
             ) : (
-              <MoveCard a={a} m={m} t={t} depth={depth} rs={rs} />
+              <MoveCard a={a} m={m} t={t} depth={depth} rs={rs} notes={insight?.notes || []} />
             )}
             <MoveGrid a={a} t={t} />
           </>
@@ -281,7 +310,7 @@ export default function AnalysisView({ kind, id }) {
   );
 }
 
-function MoveCard({ a, m, t, depth, rs }) {
+function MoveCard({ a, m, t, depth, rs, notes }) {
   if (!a.analysis) return null;
   const mistakes = a.learnerMistakes();
   const practice = mistakes.length > 0 && (
@@ -315,6 +344,8 @@ function MoveCard({ a, m, t, depth, rs }) {
           {m.evalBefore} → {m.evalAfter}
         </span>
       </div>
+
+      {notes.length > 0 && <InsightNotes notes={notes} t={t} rs={rs} />}
 
       {canRetry && (
         <button onClick={() => a.startRetry(m.ply)} className="mt-3 w-full rounded-xl bg-amber-400/15 py-2 text-sm font-bold text-amber-300 ring-1 ring-amber-400/30 transition hover:bg-amber-400/25">
@@ -712,5 +743,89 @@ function Summary({ a, t }) {
         )}
       </div>
     </div>
+  );
+}
+
+// Review board layers, remembered between visits.
+const LAYER_KEY = 'cm_review_layers';
+const LAYER_DEFAULT = { best: true, threat: true, control: false, line: false };
+function useReviewLayers() {
+  const [layers, setLayersState] = useState(() => {
+    try {
+      return { ...LAYER_DEFAULT, ...JSON.parse(localStorage.getItem(LAYER_KEY) || '{}') };
+    } catch {
+      return LAYER_DEFAULT;
+    }
+  });
+  const setLayers = (next) => {
+    setLayersState(next);
+    try {
+      localStorage.setItem(LAYER_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
+  return [layers, setLayers];
+}
+
+function LayerChips({ layers, setLayers, rs }) {
+  const items = [
+    ['best', '🟢', rs.layerBest],
+    ['threat', '🔴', rs.layerThreat],
+    ['control', '🟦', rs.layerControl],
+    ['line', '🔢', rs.layerLine],
+  ];
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+      {items.map(([k, icon, label]) => (
+        <button
+          key={k}
+          onClick={() => setLayers({ ...layers, [k]: !layers[k] })}
+          aria-pressed={layers[k]}
+          className={`rounded-full px-3 py-1 text-[11px] font-bold ring-1 transition ${
+            layers[k] ? 'bg-indigo-500/20 text-indigo-100 ring-indigo-400/40' : 'text-slate-500 ring-white/10 hover:bg-white/5'
+          }`}
+        >
+          {icon} {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Short, engine-grounded observations about the selected move.
+function InsightNotes({ notes, t, rs }) {
+  const piece = (p) => t.pieces?.[p] || p;
+  const text = (n) => {
+    switch (n.key) {
+      case 'attacksLoose':
+        return { icon: '🎯', s: fmt(rs.insAttacksLoose, { piece: piece(n.piece), square: n.square }) };
+      case 'attacksBig':
+        return { icon: '🎯', s: fmt(rs.insAttacksBig, { piece: piece(n.piece), square: n.square }) };
+      case 'moreSquares':
+        return { icon: '🟦', s: fmt(rs.insMoreSquares, { n: n.n, was: n.was }) };
+      case 'lineWins':
+        return { icon: '⚔️', s: fmt(rs.insLineWins, { san: n.san, n: n.n }) };
+      case 'lineLoses':
+        return { icon: '⚠️', s: fmt(rs.insLineLoses, { san: n.san, n: n.n }) };
+      case 'replyCheck':
+        return { icon: '♚', s: fmt(rs.insReplyCheck, { san: n.san }) };
+      default:
+        return null;
+    }
+  };
+  return (
+    <ul className="mt-3 flex flex-col gap-1.5">
+      {notes.map((n, i) => {
+        const x = text(n);
+        if (!x) return null;
+        return (
+          <li key={i} className="flex items-start gap-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-xs leading-5 text-slate-200 ring-1 ring-white/5">
+            <span>{x.icon}</span>
+            <span dir="auto" className="ai-text">{x.s}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
