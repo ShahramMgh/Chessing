@@ -27,7 +27,7 @@ export default function ClassicsIndex({ data, s, lang, fmt }) {
       if (result && g.result !== result) return false;
       if (family && !String(g.eco || '').startsWith(family)) return false;
       if (needle) {
-        const hay = `${g.title} ${g.white} ${g.black} ${g.event} ${g.site} ${g.year} ${g.eco}`.toLowerCase();
+        const hay = `${g.title} ${g.white} ${g.black} ${g.event} ${g.site} ${g.year} ${g.eco} ${g.opening?.name || ''}`.toLowerCase();
         if (!hay.includes(needle)) return false;
       }
       return true;

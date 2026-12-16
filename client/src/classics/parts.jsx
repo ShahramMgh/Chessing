@@ -62,7 +62,11 @@ export function GameRow({ g, s, lang, showPlayer, players }) {
           {' · '}
           {g.event}
           {g.year ? <span className="fa-num"> · {g.year}</span> : null}
-          {g.eco ? <span className="font-mono"> · {g.eco}</span> : null}
+          {g.opening ? (
+            <span dir="ltr"> · 📖 {g.opening.name}</span>
+          ) : g.eco ? (
+            <span className="font-mono"> · {g.eco}</span>
+          ) : null}
         </div>
       </div>
       <ResultChip result={g.result} s={s} />

@@ -13,6 +13,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../client/node_modules/chess.js/dist/esm/chess.js';
 import { PLAYERS, GAMES } from './classics-list.mjs';
+import { addOpenings } from './classic-openings.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = process.argv[2];
@@ -247,6 +248,7 @@ for (const spec of GAMES.filter((x) => x.series)) {
   }
 }
 
+addOpenings(out); // opening system of each game (see classic-openings.mjs)
 const data = { players: PLAYERS, games: out, builtAt: new Date().toISOString().slice(0, 10) };
 mkdirSync(join(ROOT, 'server/classics'), { recursive: true });
 writeFileSync(join(ROOT, 'server/classics/classics.json.gz'), gzipSync(JSON.stringify(data)));

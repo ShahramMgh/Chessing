@@ -289,9 +289,24 @@ export default function GamePage({ id, s, lang, fmt, t }) {
               {game.site && <span>· {game.site}</span>}
               {game.year && <span className="fa-num">· {game.year}</span>}
               {game.round && <span className="fa-num">· R{game.round}</span>}
-              {game.eco && <span className="font-mono">· {game.eco}</span>}
               <ResultChip result={game.result} s={s} />
             </div>
+            {game.opening && (
+              <div className="mt-3 flex items-center gap-3 rounded-xl bg-amber-500/10 p-3 ring-1 ring-amber-400/25">
+                <span className="text-xl">📖</span>
+                <div className="min-w-0 flex-1">
+                  <div className="panel-label mb-0.5">{s.openingPlayed}</div>
+                  <div dir="ltr" className="text-sm font-bold text-amber-100" style={{ textAlign: 'start' }}>
+                    {game.opening.name} <span className="font-mono text-xs font-medium text-amber-300/70">{game.opening.eco || game.eco}</span>
+                  </div>
+                </div>
+                {game.opening.course && (
+                  <button onClick={() => navigate(`/openings/${game.opening.course}`)} className="shrink-0 rounded-lg bg-amber-400/15 px-2.5 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-amber-400/30 transition hover:bg-amber-400/25">
+                    {s.learnOpening} →
+                  </button>
+                )}
+              </div>
+            )}
             <div className="mt-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
               <div className="panel-label">{s.whyFamous}</div>
               <p className="text-sm leading-6 text-slate-300" dir="auto">
