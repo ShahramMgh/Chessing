@@ -43,19 +43,19 @@ export default function StatusBar() {
         : t.outOfBook;
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
+    <div className="flex min-w-0 max-w-full flex-nowrap items-center justify-center gap-2">
       <StatusPill dot={dot} glow={yourTurn && !thinking} text={text} />
       {(opening || bookText) && (
-        <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-200 ring-1 ring-amber-400/25">
+        <div className="inline-flex min-w-0 items-center gap-2 rounded-full bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-200 ring-1 ring-amber-400/25">
           <span>📖</span>
           {opening && (
-            <span dir="ltr">
+            <span dir="ltr" className="min-w-0 truncate" title={opening.name}>
               {opening.name} <span className="font-mono text-amber-300/70">{opening.eco}</span>
             </span>
           )}
           {bookText && (
             <span
-              className={`rounded-md px-1.5 py-0.5 ${
+              className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 ${
                 book.status === 'left' ? 'bg-red-500/20 text-red-200' : 'bg-amber-400/15 text-amber-100'
               }`}
             >
@@ -70,7 +70,7 @@ export default function StatusBar() {
 
 function StatusPill({ dot, glow, text }) {
   return (
-    <div className="inline-flex items-center gap-2.5 rounded-full bg-ink-800/70 px-4 py-2 text-sm font-medium text-slate-200 ring-1 ring-white/10 backdrop-blur">
+    <div className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-ink-800/70 px-4 py-2 text-sm font-medium text-slate-200 ring-1 ring-white/10 backdrop-blur">
       <span
         className={`h-2.5 w-2.5 rounded-full ${dot} ${
           glow ? 'shadow-[0_0_10px_2px_rgba(52,211,153,0.6)]' : ''

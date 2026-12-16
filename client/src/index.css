@@ -22,6 +22,12 @@ body,
   height: 100%;
 }
 
+/* Always reserve the scrollbar's space: when a long move list or coach note
+   makes the page scroll, the layout (and the board) must not get narrower. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   color: rgb(var(--slate-100));

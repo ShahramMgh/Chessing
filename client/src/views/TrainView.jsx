@@ -43,18 +43,26 @@ export default function TrainView() {
         </div>
 
         <div className="flex flex-col items-center gap-4">
-          <StatusBar />
+          {/* Fixed-height rows around the board, so nothing above or below it
+              (status, opening name, bot speech, captures) can move it. */}
+          <div className="flex h-10 w-full items-center justify-center overflow-hidden">
+            <StatusBar />
+          </div>
           <div className="w-full" style={{ maxWidth: 'min(100%, calc(100vh - 230px))' }}>
             <div className="flex items-stretch gap-3" dir="ltr">
               <EvalBar />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <PlayerTag edge="top" t={t} />
+                <div className="h-[54px] overflow-hidden">
+                  <PlayerTag edge="top" t={t} />
+                </div>
                 <div className="relative">
                   <ThreatBanner />
                   <MoveToasts />
                   <Board />
                 </div>
-                <PlayerTag edge="bottom" t={t} />
+                <div className="h-9 overflow-hidden">
+                  <PlayerTag edge="bottom" t={t} />
+                </div>
               </div>
             </div>
             <div className="mt-3">
@@ -117,7 +125,7 @@ function BotTag({ bot }) {
             {thinking && <span className="ms-1 inline-flex gap-0.5">{[0, 1, 2].map((i) => <span key={i} className="h-1 w-1 animate-pulse rounded-full bg-slate-400" style={{ animationDelay: `${i * 150}ms` }} />)}</span>}
           </div>
           {say?.text && (
-            <div key={say.id} dir="auto" className="pop-in relative mt-1.5 max-w-[340px] rounded-xl rounded-ss-sm bg-white/[0.07] px-2.5 py-1.5 text-[12.5px] leading-5 text-slate-200 ring-1 ring-white/10">
+            <div key={say.id} dir="auto" title={say.text} className="pop-in relative mt-1 max-w-[340px] truncate rounded-xl rounded-ss-sm bg-white/[0.07] px-2.5 py-0.5 text-[12.5px] leading-5 text-slate-200 ring-1 ring-white/10">
               {say.text}
             </div>
           )}
