@@ -745,8 +745,11 @@ function MoveCard({ s, fmt, rs, t, mv, full, notes, busy, progress, onAnalyse, f
             </span>
           </div>
           {mv.bestLineSan?.length > 1 && (
-            <div className="mt-1 font-mono text-[11px] leading-5 text-emerald-200/70" dir="ltr">
-              {s.engineLine}: {mv.bestLineSan.join(' ')}
+            <div className="mt-1 text-[11px] leading-5 text-emerald-200/70">
+              {s.engineLine}:{' '}
+              <bdi dir="ltr" className="font-mono">
+                {mv.bestLineSan.join(' ')}
+              </bdi>
             </div>
           )}
         </div>

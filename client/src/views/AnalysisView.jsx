@@ -280,6 +280,16 @@ export default function AnalysisView({ kind, id }) {
           {a.analysis && (
             <EvalGraph curve={a.analysis.whiteCurve} moves={a.analysis.moves} ply={a.ply} onSelect={a.goto} />
           )}
+          {a.refining && (
+            <div className="mt-2">
+              <p className="fa-num mb-1 text-[11px] text-slate-500">
+                🔬 {fmt(rs.refining, { n: a.refining.done, total: a.refining.total })}
+              </p>
+              <div className="h-1 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-indigo-400/70 transition-all" style={{ width: `${(a.refining.done / a.refining.total) * 100}%` }} />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -704,7 +714,24 @@ function Summary({ a, t }) {
       </div>
 
       {s.w.grades ? (
-        <GradeTable w={s.w.grades} b={s.b.grades} />
+        <>
+          <GradeTable w={s.w.grades} b={s.b.grades} />
+          <table className="w-full text-sm">
+            <tbody>
+            {['opening', 'middlegame', 'endgame'].map((ph) => (
+              <tr key={ph} className="border-t border-white/5">
+                <td className="fa-num py-1.5 text-center text-xs font-bold" style={{ color: phaseColor(s.w.phases?.[ph]?.accuracy) }}>
+                  {phaseIcon(s.w.phases?.[ph]?.accuracy)} {s.w.phases?.[ph]?.accuracy ?? ''}
+                </td>
+                <td className="py-1.5 text-center text-slate-400">{ps.phase[ph]}</td>
+                <td className="fa-num py-1.5 text-center text-xs font-bold" style={{ color: phaseColor(s.b.phases?.[ph]?.accuracy) }}>
+                  {phaseIcon(s.b.phases?.[ph]?.accuracy)} {s.b.phases?.[ph]?.accuracy ?? ''}
+                </td>
+              </tr>
+            ))}
+            </tbody>
+          </table>
+        </>
       ) : (
       <table className="w-full text-sm">
           <tbody>

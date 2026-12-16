@@ -80,6 +80,7 @@ const EMPTY = () => ({
   retryDone: {}, // ply -> 'solved' | 'revealed'
   reviewState: 'idle', // written review: 'idle' | 'writing' | 'done' | 'error'
   error: null,
+  refining: null, // { done, total } while a deeper pass runs behind the board
 });
 
 export const useAnalysisStore = create((set, get) => ({
@@ -92,32 +93,49 @@ export const useAnalysisStore = create((set, get) => ({
   async open({ source, moves, meta, precomputed = null }) {
     const seq = ++loadSeq;
     set({ ...EMPTY(), source, meta, moves, status: 'analyzing', ply: moves.length });
-    // Stockfish strength from Settings; the post-game pass is reused only when
-    // it was at least that deep.
+    const live = () => seq === loadSeq;
+    const run = (params, onProgress) =>
+      analyzeGame(moves, meta?.learnerColor ?? null, { ...params, isCancelled: () => !live(), onProgress });
+
+    // Stockfish strength from Settings. The board opens at once with a quick
+    // pass (or the post-game one), then a deeper pass at the chosen level runs
+    // in the background and replaces it when done.
     const level = getEngineLevel();
-    let analysis = precomputed && deepEnough(precomputed, level) ? precomputed : null;
-    if (!analysis) {
+    let first = precomputed;
+    try {
+      if (!first) {
+        const quick = level === 'quick' || moves.length <= 2 ? levelParams(level) : levelParams('quick');
+        first = await run(quick, (done, total) => live() && set({ progress: { done, total } }));
+      }
+    } catch (err) {
+      console.error('[analysis] failed', err);
+      return live() && set({ status: 'error', error: String(err?.message || err) });
+    }
+    if (!first || !live()) return;
+    set({ analysis: first, status: 'ready', meta: { ...meta, opening: meta?.opening || first.opening } });
+    get()._afterSelect();
+
+    let final = first;
+    if (!deepEnough(first, level)) {
+      set({ refining: { done: 0, total: moves.length + 1 } });
       try {
-        analysis = await analyzeGame(moves, meta?.learnerColor ?? null, {
-          ...levelParams(level),
-          isCancelled: () => seq !== loadSeq,
-          onProgress: (done, total) => seq === loadSeq && set({ progress: { done, total } }),
-        });
+        const deep = await run(levelParams(level), (done, total) => live() && set({ refining: { done, total } }));
+        if (!deep || !live()) return;
+        final = deep;
+        set({ analysis: deep, refining: null });
+        get()._afterSelect();
       } catch (err) {
-        console.error('[analysis] failed', err);
-        return seq === loadSeq && set({ status: 'error', error: String(err?.message || err) });
+        console.error('[analysis] deeper pass failed', err);
+        if (live()) set({ refining: null });
       }
     }
-    if (!analysis || seq !== loadSeq) return;
-    set({ analysis, status: 'ready', meta: { ...meta, opening: meta?.opening || analysis.opening } });
     // A player analysing their own online game: keep the summary for their profile.
-    if (source?.kind === 'online' && meta?.learnerColor && useAuthStore.getState().user) {
+    if (live() && source?.kind === 'online' && meta?.learnerColor && useAuthStore.getState().user) {
       api('/api/analyses', {
         method: 'POST',
-        body: { source: 'online', gameId: source.id, summary: summarizeAnalysis(analysis, meta.learnerColor) },
+        body: { source: 'online', gameId: source.id, summary: summarizeAnalysis(final, meta.learnerColor) },
       }).catch(() => {});
     }
-    get()._afterSelect();
   },
 
   close() {
