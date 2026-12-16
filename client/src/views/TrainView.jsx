@@ -5,7 +5,7 @@ import Board from '../components/Board.jsx';
 import EvalBar from '../components/EvalBar.jsx';
 import MoveToasts from '../components/MoveToasts.jsx';
 import CoachPanel from '../components/CoachPanel.jsx';
-import ControlPanel from '../components/ControlPanel.jsx';
+import ControlPanel, { GameCard } from '../components/ControlPanel.jsx';
 import StatusBar from '../components/StatusBar.jsx';
 import MoveList from '../components/MoveList.jsx';
 import CapturedPieces from '../components/CapturedPieces.jsx';
@@ -22,25 +22,39 @@ import { starsForWin, MAX_STARS } from '../bots/botRecord.js';
 // Training with the professor: play Stockfish (free game or opening lesson)
 // with live coaching. The game keeps running if you visit another screen.
 export default function TrainView() {
-  const newGame = useGameStore((s) => s.newGame);
-  const started = useGameStore((s) => s.started);
+  const status = useGameStore((s) => s.status);
+  const hasMoves = useGameStore((s) => s.history.length > 0);
+  const initEngine = useGameStore((s) => s.initEngine);
   const { t } = useI18n();
+  // Setup before a game (and after one); a quiet, focused page while playing.
+  const playing = status === 'playing';
 
   useEffect(() => {
-    if (!started) newGame({ playerColor: 'w', skill: 5 });
+    initEngine();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <>
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)_360px]">
-        <div className="flex flex-col gap-5">
-          <ControlPanel />
-          <div className="h-[240px]">
-            <MoveList />
+        {playing ? (
+          <div className="flex flex-col gap-4">
+            <GameCard />
+            <div className="h-[calc(100vh-300px)] min-h-[240px]">
+              <MoveList />
+            </div>
           </div>
-          <ProgressPanel />
-        </div>
+        ) : (
+          <div className="flex flex-col gap-5">
+            <ControlPanel />
+            {hasMoves && (
+              <div className="h-[200px]">
+                <MoveList />
+              </div>
+            )}
+            <ProgressPanel />
+          </div>
+        )}
 
         <div className="flex flex-col items-center gap-4">
           {/* Fixed-height rows around the board, so nothing above or below it
@@ -65,9 +79,11 @@ export default function TrainView() {
                 </div>
               </div>
             </div>
-            <div className="mt-3">
-              <BoardToolbar />
-            </div>
+            {playing && (
+              <div className="mt-3">
+                <BoardToolbar />
+              </div>
+            )}
           </div>
         </div>
 

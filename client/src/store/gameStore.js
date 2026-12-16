@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { Chess } from 'chess.js';
-import { getEngine } from '../engine/stockfishEngine.js';
+import { getEngine, engineIsFast } from '../engine/stockfishEngine.js';
 import { uciToMove } from '../engine/uci.js';
 import { classifyMove, scoreToCp } from '../analysis/moveQuality.js';
 import { extractFeatures } from '../analysis/positionFeatures.js';
@@ -24,7 +24,7 @@ import { analyzeGame, PASS_DEPTH, summarizeAnalysis } from '../analysis/gameAnal
 import { api } from '../lib/api.js';
 import { learnerRating, useAuthStore } from './authStore.js';
 import { botById, STYLE_LINES } from '../bots/roster.js';
-import { chooseBotMove, botThinkMs } from '../bots/botEngine.js';
+import { chooseBotMove, botThinkMs, humanThinkMs } from '../bots/botEngine.js';
 import { recordBotResult } from '../bots/botRecord.js';
 
 // Division of labour, by design:
@@ -40,10 +40,12 @@ const savedDepth = ls('cm_depth', 'fast') === 'deep' ? 'deep' : 'fast';
 const savedRating = Number(ls('cm_rating', '1200')) || 1200;
 
 // Depth budgets — shallow enough to feel instant, deep enough to be honest.
-const EVAL_DEPTH = 12; // eval bar, move quality, plan baseline
-const COACH_DEPTH = { fast: 14, deep: 16 }; // richer analysis behind a coaching moment
+// The multi-threaded engine searches much deeper in the same time.
+const FAST = engineIsFast();
+const EVAL_DEPTH = FAST ? 18 : 14; // eval bar, move quality, plan baseline
+const COACH_DEPTH = FAST ? { fast: 17, deep: 19 } : { fast: 14, deep: 16 }; // behind a coaching moment
 const COACH_MULTIPV = 3;
-const THREAT_DEPTH = 11; // null-move scan for "the opponent threatens ..."
+const THREAT_DEPTH = FAST ? 15 : 12; // null-move scan for "the opponent threatens ..."
 const THREAT_CP = 220; // swing (cp) that counts as a real threat worth warning about
 const MAX_REPORTED_CP_LOSS = 1500; // mate swings are reported as "1500+" centipawns
 // Fast mode only spends AI tokens on moves that teach something.
@@ -1209,10 +1211,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 // pause plus jitter so it varies move to move, a little longer at higher levels,
 // and extra when the position is tense (the engine is in check).
 function engineThinkMs(skill) {
-  let t = 900 + Math.random() * 1600; // ~0.9s .. 2.5s
-  t += skill * 40; // stronger opponents mull a bit longer
-  if (game.inCheck()) t += 500; // think harder when in check
-  return Math.min(4000, t);
+  return humanThinkMs(game, 1700 + skill * 60); // same human rhythm as the bots
 }
 
 function lastSan() {

@@ -23,6 +23,13 @@ const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
 app.use(express.json({ limit: '256kb' }));
 app.use(sessionMiddleware);
+// Cross-origin isolation: lets the browser run the multi-threaded Stockfish
+// (SharedArrayBuffer). "credentialless" still allows the web fonts from CDNs.
+app.use((req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+  next();
+});
 
 mountAuthRoutes(app);
 mountGameRoutes(app);

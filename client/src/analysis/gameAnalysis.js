@@ -2,7 +2,7 @@
 // move-by-move analysis board. Stockfish evaluates every position; every move is
 // then classified from those numbers (no LLM involved here).
 import { Chess } from 'chess.js';
-import { getEngine } from '../engine/stockfishEngine.js';
+import { getEngine, engineIsFast } from '../engine/stockfishEngine.js';
 import { classifyMove } from './moveQuality.js';
 import { detectOpening } from './openings.js';
 import { toWhiteScore, pvToSan } from '../lib/chessUtils.js';
@@ -47,7 +47,8 @@ export function summarizeAnalysis(analysis, color) {
 }
 
 /** Depth of the per-position pass for each coaching depth. */
-export const PASS_DEPTH = { fast: 11, deep: 14 };
+// Full-game pass: deeper with the multi-threaded engine (same wait for the learner).
+export const PASS_DEPTH = engineIsFast() ? { fast: 15, deep: 18 } : { fast: 11, deep: 14 };
 
 /**
  * @param {string[]} sanMoves         the game, in SAN

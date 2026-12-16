@@ -50,6 +50,9 @@ export class StockfishEngine {
 
       const handshake = (line) => {
         if (line === 'uciok') {
+          // Multi-threaded build: use most of the CPU, keep one core for the page.
+          if (this.threads > 1) this._send(`setoption name Threads value ${this.threads}`);
+          this._send('setoption name Hash value 64');
           this._send('isready');
         } else if (line === 'readyok') {
           this.ready = true;
@@ -204,7 +207,24 @@ export class StockfishEngine {
 
 // App-wide singleton — one engine shared by the whole session.
 let singleton = null;
+// The multi-threaded Stockfish 18 build searches several times deeper in the
+// same time, but needs SharedArrayBuffer (a cross-origin-isolated page: the
+// server sends COOP/COEP). Browsers without it get the single-threaded build.
+function pickBuild() {
+  const isolated = typeof self !== 'undefined' && self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined';
+  const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 1;
+  if (isolated && cores > 1) return { path: '/stockfish/stockfish-mt.js', threads: Math.min(4, cores - 1) };
+  return { path: '/stockfish/stockfish.js', threads: 1 };
+}
+
+/** True when the multi-threaded engine is in use: analysis can afford more depth. */
+export const engineIsFast = () => pickBuild().threads > 1;
+
 export function getEngine() {
-  if (!singleton) singleton = new StockfishEngine();
+  if (!singleton) {
+    const { path, threads } = pickBuild();
+    singleton = new StockfishEngine(path);
+    singleton.threads = threads;
+  }
   return singleton;
 }

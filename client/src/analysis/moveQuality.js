@@ -6,6 +6,8 @@
 // raw centipawns: losing 200cp when you're already +900 barely matters, but
 // losing 200cp near equality is a real blunder.
 
+import { Chess } from 'chess.js';
+
 const MATE_CP = 100000;
 
 /** Piece values in pawns, for the light "was this a sacrifice?" heuristic. */
@@ -56,10 +58,17 @@ export function classifyMove({ beforeScore, afterScore, isBestMove, playedMove }
   else if (winLoss >= 8) key = 'inaccuracy';
   else key = 'good';
 
-  // Brilliancy: a best (or near-best) move that gives up material but keeps the
-  // position at least equal. A light heuristic — good enough to celebrate real
-  // sacrifices without firing on every trade.
-  if ((key === 'good') && (isBestMove || winLoss <= 2) && afterCp > -50 && isSacrifice(playedMove)) {
+  // Brilliant (as on chess.com): a real sacrifice that is also the engine's
+  // choice (or within 1 point of win chance), leaves you at least equal, and is
+  // played when you were not already winning easily. A capture that simply wins
+  // material, or a safe trade, is never brilliant.
+  if (
+    key === 'good' &&
+    (isBestMove || winLoss <= 1) &&
+    afterCp >= -50 &&
+    beforeCp <= 400 &&
+    isSacrifice(playedMove)
+  ) {
     key = 'brilliant';
   }
 
@@ -67,20 +76,41 @@ export function classifyMove({ beforeScore, afterScore, isBestMove, playedMove }
 }
 
 /**
- * Heuristic: did the move give up material immediately? True when it captures a
- * cheaper piece with a dearer one, or moves a valuable piece onto a square the
- * opponent could grab (approximated by the move being flagged as a capture of
- * lower value). Board-level SEE is intentionally avoided to keep this instant.
- * @param {object} [move] chess.js move object
+ * Did the move really give up material? Static exchange on the destination
+ * square: the opponent captures with their cheapest piece, we may recapture,
+ * and either side can stop when continuing would lose. A sacrifice is a move
+ * that loses at least two pawns of material this way (a minor piece for a pawn,
+ * the exchange or more), counting what the move itself captured.
+ * @param {object} [move] chess.js move object (has .after, .piece, .captured, .to)
  */
-function isSacrifice(move) {
-  if (!move || !move.piece) return false;
-  const moverValue = PIECE_VALUE[move.piece] ?? 0;
-  if (move.captured) {
-    const capturedValue = PIECE_VALUE[move.captured] ?? 0;
-    return moverValue - capturedValue >= 2; // e.g. rook takes knight, queen takes bishop
-  }
-  // Non-capturing sacrifices (e.g. a piece offered on an empty square) are hard
-  // to detect without an attack map; we skip them to avoid false positives.
-  return false;
+export function isSacrifice(move) {
+  if (!move?.after || !move.piece || move.piece === 'k') return false;
+  const captured = move.captured ? PIECE_VALUE[move.captured] : 0;
+  return captured - exchangeGain(move.after, move.to, PIECE_VALUE[move.piece]) <= -2;
 }
+
+/** Material the side to move can win by capturing on `square` (>= 0). */
+function exchangeGain(fen, square, targetValue) {
+  let c;
+  try {
+    c = new Chess(fen);
+  } catch {
+    return 0;
+  }
+  const gains = []; // value won by each capture in the sequence
+  let onSquare = targetValue;
+  for (let i = 0; i < 12; i++) {
+    const caps = c.moves({ verbose: true }).filter((m) => m.to === square && m.captured);
+    if (!caps.length) break;
+    caps.sort((a, b) => PIECE_VALUE[a.piece] - PIECE_VALUE[b.piece] || (a.piece === 'k') - (b.piece === 'k'));
+    const m = caps[0];
+    gains.push(onSquare);
+    onSquare = m.piece === 'k' ? 100 : PIECE_VALUE[m.piece] + (m.promotion ? PIECE_VALUE[m.promotion] - 1 : 0);
+    c.move(m.san);
+  }
+  // Back up the sequence: each side only captures if it pays.
+  let v = 0;
+  for (let i = gains.length - 1; i >= 0; i--) v = Math.max(0, gains[i] - v);
+  return v;
+}
+

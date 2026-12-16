@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { Chess } from 'chess.js';
-import { getEngine } from '../engine/stockfishEngine.js';
+import { getEngine, engineIsFast } from '../engine/stockfishEngine.js';
 import { analyzeGame, PASS_DEPTH, summarizeAnalysis } from '../analysis/gameAnalysis.js';
 import { api } from '../lib/api.js';
 import { extractFeatures } from '../analysis/positionFeatures.js';
@@ -17,8 +17,8 @@ import { sfx } from '../lib/sound.js';
 // position in In-depth mode); the professor explains a move only when asked,
 // and each explanation is kept so revisiting a move costs nothing.
 
-const DEEP_LOOK_DEPTH = 18;
-const LIVE_DEPTH = 15; // exploring your own moves
+const DEEP_LOOK_DEPTH = engineIsFast() ? 20 : 18;
+const LIVE_DEPTH = engineIsFast() ? 18 : 15; // exploring your own moves
 let loadSeq = 0;
 
 // Stockfish results per position while exploring (side-to-move scores).

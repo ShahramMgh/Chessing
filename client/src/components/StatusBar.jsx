@@ -21,6 +21,7 @@ export default function StatusBar() {
   if (!engineReady && !engineError) text = t.engineLoading;
   else if (engineError) text = t.engineError;
   else if (status === 'over') text = t.gameOver;
+  else if (status === 'menu') text = t.setupPrompt;
   else if (thinking) text = t.thinking;
   else text = yourTurn ? t.yourTurn : t.engineTurn;
 

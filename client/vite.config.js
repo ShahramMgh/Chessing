@@ -6,6 +6,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // Cross-origin isolation (as in production) so the multi-threaded engine runs.
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
+    },
     proxy: {
       // Forward API calls to the Express backend so the browser talks to one
       // origin (no CORS) and streaming responses pass straight through.

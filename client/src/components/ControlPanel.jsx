@@ -17,8 +17,6 @@ export default function ControlPanel() {
   const skill = useGameStore((s) => s.skill);
   const setSkill = useGameStore((s) => s.setSkill);
   const newGame = useGameStore((s) => s.newGame);
-  const resign = useGameStore((s) => s.resign);
-  const status = useGameStore((s) => s.status);
   const playerColor = useGameStore((s) => s.playerColor);
   const lessonId = useGameStore((s) => s.lessonId);
   const setLesson = useGameStore((s) => s.setLesson);
@@ -175,9 +173,53 @@ export default function ControlPanel() {
         <button onClick={() => newGame({ playerColor: colour, skill, botId: activeBot?.id || null })} className="btn-primary flex-1">
           {course && !activeBot ? t.startLesson : t.newGame}
         </button>
-        <button onClick={resign} disabled={status !== 'playing'} className="btn-ghost">
-          {t.resign}
+      </div>
+    </div>
+  );
+}
+
+// While a game is on, the settings fold away into this small card: who you
+// play, the lesson, how much the coach talks, and Resign.
+export function GameCard() {
+  const mode = useGameStore((s) => s.mode);
+  const setMode = useGameStore((s) => s.setMode);
+  const skill = useGameStore((s) => s.skill);
+  const resign = useGameStore((s) => s.resign);
+  const activeLesson = useGameStore((s) => s.activeLesson);
+  const bot = botById(useGameStore((s) => s.botId));
+  const { t } = useI18n();
+  const course = activeLesson ? getCourse(activeLesson) : null;
+  return (
+    <div className="panel flex flex-col gap-3 p-3">
+      <div className="flex items-center gap-2.5">
+        {bot ? (
+          <Avatar user={{ username: bot.name, avatar: bot.avatar, rating: bot.elo }} size={34} />
+        ) : (
+          <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-white/5 text-lg ring-1 ring-white/10">♞</span>
+        )}
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-sm font-bold text-slate-100">{bot ? bot.name : 'Stockfish'}</div>
+          <div className="fa-num truncate text-[11px] text-slate-500">
+            {bot ? `≈ ${bot.elo} Elo` : `${t.level} ${skill}`}
+            {course && <span dir="ltr"> · 📖 {course.name}</span>}
+          </div>
+        </div>
+        <button onClick={resign} className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-400 ring-1 ring-white/10 transition hover:bg-red-500/10 hover:text-red-200">
+          🏳 {t.resign}
         </button>
+      </div>
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/25 p-0.5 ring-1 ring-white/5" title={t.modeHints[mode]}>
+        {MODES.map((m) => (
+          <button
+            key={m}
+            onClick={() => setMode(m)}
+            className={`rounded-md px-1.5 py-1 text-[11px] font-bold transition ${
+              mode === m ? 'bg-indigo-500/80 text-snow' : 'text-slate-400 hover:bg-white/5'
+            }`}
+          >
+            {t.modes[m]}
+          </button>
+        ))}
       </div>
     </div>
   );

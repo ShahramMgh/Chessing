@@ -72,6 +72,16 @@ function main() {
   console.log(`[setup:stockfish] ${jsFile} -> stockfish.js`);
   console.log(`[setup:stockfish] ${wasmFile} -> stockfish.wasm`);
 
+  // The multi-threaded lite build, used when the page is cross-origin isolated
+  // (the server sends COOP/COEP headers) so SharedArrayBuffer is available.
+  const mtJs = files.find((f) => f === 'stockfish-18-lite.js') || files.find((f) => /lite\.js$/.test(f));
+  const mtWasm = files.find((f) => f === 'stockfish-18-lite.wasm') || files.find((f) => /lite\.wasm$/.test(f));
+  if (mtJs && mtWasm) {
+    fs.copyFileSync(path.join(srcDir, mtJs), path.join(OUT_DIR, 'stockfish-mt.js'));
+    fs.copyFileSync(path.join(srcDir, mtWasm), path.join(OUT_DIR, 'stockfish-mt.wasm'));
+    console.log(`[setup:stockfish] ${mtJs} -> stockfish-mt.js (multi-threaded)`);
+  }
+
   console.log(`[setup:stockfish] done. Files in ${path.relative(ROOT, OUT_DIR)}/`);
 }
 

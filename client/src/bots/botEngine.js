@@ -207,9 +207,27 @@ function pickWeighted(items, weights) {
   return items[items.length - 1];
 }
 
-/** Think time (ms) so bots feel human: faster when weak, varied per move. */
+/**
+ * Think time (ms) so a bot feels like a person across the board: quick in the
+ * opening and on obvious recaptures, slower in complicated positions, now and
+ * then a long think, and stronger bots take a little longer overall.
+ */
 export function botThinkMs(bot, game) {
-  const base = 450 + Math.min(1400, bot.elo / 2);
-  const opening = game.history().length < 10 ? 0.5 : 1;
-  return Math.round(base * opening * (0.6 + Math.random() * 0.8));
+  return humanThinkMs(game, 1500 + Math.min(1500, bot.elo * 0.6));
+}
+
+export function humanThinkMs(game, base) {
+  const ply = game.history().length;
+  const moves = game.moves({ verbose: true });
+  const last = game.history({ verbose: true }).pop();
+  let t = base * (0.65 + Math.random() * 0.7);
+  if (ply < 8) t *= 0.45; // known opening moves come quickly
+  else if (ply < 16) t *= 0.75;
+  // An obvious recapture or a forced reply is played fast.
+  const recapture = last?.captured && moves.some((m) => m.to === last.to && m.captured);
+  if (moves.length <= 2) t *= 0.5;
+  else if (recapture && Math.random() < 0.7) t *= 0.55;
+  else if (moves.length > 35 || game.inCheck()) t *= 1.25; // lots to calculate
+  if (ply >= 16 && Math.random() < 0.12) t *= 1.9; // the occasional deep think
+  return Math.round(Math.max(700, Math.min(7000, t)));
 }
