@@ -48,7 +48,9 @@ export function GameRow({ g, s, lang, showPlayer, players }) {
       {p && <PlayerAvatar player={p} size={30} />}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-semibold text-slate-100 group-hover:text-white">{g.title}</span>
+          <span dir="auto" className="truncate text-sm font-semibold text-slate-100 group-hover:text-white">
+            {g.title}
+          </span>
           {g.explained?.length > 0 && (
             <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300" title={s.explained}>
               🎓

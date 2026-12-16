@@ -16,6 +16,10 @@ import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/gameStore.js';
 import { useAuthStore } from '../store/authStore.js';
 import { BidiContent, dirOf } from '../components/ui/AiText.jsx';
+import { useMoveSounds } from '../lib/useMoveSounds.js';
+import { useClassics } from '../classics/classicsData.js';
+import { GameRow } from '../classics/parts.jsx';
+import { CLASSICS_STRINGS } from '../classics/strings.js';
 
 // Openings: #/openings (index), #/openings/<id> (study), #/openings/<id>/drill.
 export default function Openings({ id, mode }) {
@@ -277,6 +281,7 @@ function Study({ course, content, lines, s, lang }) {
   }, [moves]);
 
   useEffect(() => setPly(active.kind === 'trap' ? moves.length : 0), [active, moves.length]);
+  useMoveSounds(moves, ply);
 
   // Reaching the end of the main line counts as studying it.
   useEffect(() => {
@@ -358,6 +363,8 @@ function Study({ course, content, lines, s, lang }) {
         </div>
 
         <Actions course={course} s={s} />
+
+        <FamousGames course={course} s={s} lang={lang} />
 
         <div className="panel overflow-hidden">
           <div className="flex border-b border-white/10">
@@ -527,5 +534,47 @@ function ActionButton({ icon, title, hint, onClick, primary }) {
         {hint && <span className="block text-xs leading-5 text-slate-400">{hint}</span>}
       </span>
     </button>
+  );
+}
+
+// Real games played in this opening, from the famous-games collection: first
+// the games that follow this course's line, then games of the same family.
+function FamousGames({ course, s, lang }) {
+  const { data } = useClassics();
+  const cs = useStrings(CLASSICS_STRINGS);
+  const { exact, family } = useMemo(() => {
+    const games = data?.games || [];
+    const fam = course.name.split(/[:(]/)[0].trim().toLowerCase();
+    const exact = games.filter((g) => g.opening?.course === course.id);
+    const family = games.filter(
+      (g) => !exact.includes(g) && (g.opening?.name?.toLowerCase().startsWith(fam) || (course.eco && g.eco === course.eco))
+    );
+    const byYear = (a, b) => (a.year || 0) - (b.year || 0);
+    return { exact: exact.sort(byYear).slice(0, 8), family: family.sort(byYear).slice(0, Math.max(0, 6 - Math.min(exact.length, 6))) };
+  }, [data, course]);
+  if (!data || (!exact.length && !family.length)) return null;
+  return (
+    <div className="panel p-4">
+      <div className="panel-label">🏛️ {s.famousGames}</div>
+      <p className="mb-2 text-xs leading-5 text-slate-500">{s.famousGamesHint}</p>
+      <div className="flex flex-col">
+        {exact.map((g) => (
+          <GameRow key={g.id} g={g} s={cs} lang={lang} showPlayer players={data.players} />
+        ))}
+      </div>
+      {family.length > 0 && (
+        <>
+          <div className="mt-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">{s.sameFamily}</div>
+          <div className="flex flex-col">
+            {family.map((g) => (
+              <GameRow key={g.id} g={g} s={cs} lang={lang} showPlayer players={data.players} />
+            ))}
+          </div>
+        </>
+      )}
+      <button onClick={() => navigate('/classics')} className="mt-2 w-full rounded-lg py-1.5 text-xs font-semibold text-indigo-300 hover:bg-white/5">
+        {s.allFamous} →
+      </button>
+    </div>
   );
 }
