@@ -7,6 +7,7 @@ import { confetti } from '../lib/confetti.js';
 import ChessBoardView from '../components/ui/ChessBoardView.jsx';
 import Toggle from '../components/ui/Toggle.jsx';
 import { DepthSwitch } from '../components/SettingsMenu.jsx';
+import { LEVEL_KEYS, levelParams, setEngineLevel, useEngineLevel } from '../analysis/engineLevels.js';
 
 const S = {
   en: {
@@ -25,6 +26,10 @@ const S = {
     fast: 'Fast',
     slow: 'Smooth',
     coaching: 'Coaching',
+    engine: 'Analysis engine (Stockfish)',
+    engineHint: 'How deeply Stockfish checks every move in game reviews and famous games. Deeper is more accurate but takes longer; a finished analysis is kept.',
+    levels: { quick: ['Quick', 'A few seconds per game'], standard: ['Standard', 'About a minute, sees the only good moves'], deep: ['Deep', 'A few minutes, strong club analysis'], max: ['Maximum', 'Several minutes, the most accurate'] },
+    depthLabel: 'depth {d}',
     reset: 'Reset to defaults',
     tryConfetti: 'Try confetti',
     themes: { light: 'Light', paper: 'Paper', midnight: 'Midnight', ocean: 'Ocean', forest: 'Forest', royal: 'Royal', ember: 'Ember', rose: 'Rose', graphite: 'Graphite' },
@@ -48,6 +53,10 @@ const S = {
     fast: 'Rapide',
     slow: 'Fluide',
     coaching: 'Coaching',
+    engine: 'Moteur d’analyse (Stockfish)',
+    engineHint: 'La profondeur à laquelle Stockfish vérifie chaque coup dans les revues de partie et les parties célèbres. Plus profond est plus juste mais plus long ; une analyse terminée est conservée.',
+    levels: { quick: ['Rapide', 'Quelques secondes par partie'], standard: ['Standard', 'Environ une minute, repère les seuls bons coups'], deep: ['Profonde', 'Quelques minutes, analyse de bon niveau'], max: ['Maximale', 'Plusieurs minutes, la plus précise'] },
+    depthLabel: 'profondeur {d}',
     reset: 'Réinitialiser',
     tryConfetti: 'Essayer les confettis',
     themes: { light: 'Clair', paper: 'Papier', midnight: 'Minuit', ocean: 'Océan', forest: 'Forêt', royal: 'Royal', ember: 'Braise', rose: 'Rose', graphite: 'Graphite' },
@@ -71,6 +80,10 @@ const S = {
     fast: 'سریع',
     slow: 'نرم',
     coaching: 'مربی‌گری',
+    engine: 'موتور تحلیل (استاک‌فیش)',
+    engineHint: 'استاک‌فیش در مرور بازی و بازی‌های مشهور هر حرکت را تا چه عمقی بررسی کند. عمیق‌تر دقیق‌تر است ولی بیشتر طول می‌کشد؛ تحلیلِ تمام‌شده نگه داشته می‌شود.',
+    levels: { quick: ['سریع', 'چند ثانیه برای هر بازی'], standard: ['استاندارد', 'حدود یک دقیقه، حرکت‌های تنها را می‌بیند'], deep: ['عمیق', 'چند دقیقه، تحلیل قوی'], max: ['حداکثر', 'چند دقیقه یا بیشتر، دقیق‌ترین'] },
+    depthLabel: 'عمق {d}',
     reset: 'بازگشت به پیش‌فرض',
     tryConfetti: 'امتحان کاغذرنگی',
     themes: { light: 'روشن', paper: 'کاغذی', midnight: 'نیمه‌شب', ocean: 'اقیانوس', forest: 'جنگل', royal: 'سلطنتی', ember: 'اخگر', rose: 'رز', graphite: 'گرافیت' },
@@ -209,6 +222,10 @@ export default function Settings() {
           </Block>
         </div>
 
+        <Block title={s.engine}>
+          <EngineLevelPicker s={s} />
+        </Block>
+
         <div>
           <button className="btn-ghost" onClick={() => p.reset()}>
             ↺ {s.reset}
@@ -243,5 +260,37 @@ function Choice({ active, onClick, label, children }) {
         {label}
       </span>
     </button>
+  );
+}
+
+function EngineLevelPicker({ s }) {
+  const level = useEngineLevel();
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {LEVEL_KEYS.map((k) => {
+          const [name, hint] = s.levels[k];
+          const on = level === k;
+          return (
+            <button
+              key={k}
+              onClick={() => setEngineLevel(k)}
+              aria-pressed={on}
+              className={`flex flex-col items-start gap-1 rounded-xl p-3 text-start ring-1 transition ${
+                on ? 'bg-indigo-500/15 ring-2 ring-indigo-400' : 'bg-white/[0.03] ring-white/10 hover:bg-white/[0.07]'
+              }`}
+            >
+              <span className={`text-sm font-bold ${on ? 'text-white' : 'text-slate-200'}`}>
+                {on && '✓ '}
+                {name}
+              </span>
+              <span className="fa-num font-mono text-[11px] text-indigo-300">{s.depthLabel.replace('{d}', levelParams(k).depth)}</span>
+              <span className="text-[11px] leading-4 text-slate-400">{hint}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-xs leading-5 text-slate-500">{s.engineHint}</p>
+    </div>
   );
 }

@@ -3,7 +3,7 @@
 // then classified from those numbers (no LLM involved here).
 import { Chess } from 'chess.js';
 import { getEngine, engineIsFast } from '../engine/stockfishEngine.js';
-import { classifyMove } from './moveQuality.js';
+import { classifyMove, gradeMove, gameAccuracy, moveAccuracy, scoreToCp, winProbability } from './moveQuality.js';
 import { detectOpening } from './openings.js';
 import { toWhiteScore, pvToSan } from '../lib/chessUtils.js';
 import { formatEval } from '../lib/i18n.js';
@@ -12,6 +12,9 @@ export const MAX_REPORTED_CP_LOSS = 1500; // mate swings are reported as "1500+"
 const MATE_CP = 100000;
 
 const negate = (v) => (v == null ? null : -v);
+const GRADE_KEYS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+// Evaluations already computed in this tab (same position and settings).
+const EVAL_MEMO = new Map();
 
 /**
  * Game phase of a position: 'endgame' once little non-pawn material is left
@@ -58,7 +61,7 @@ export const PASS_DEPTH = engineIsFast() ? { fast: 15, deep: 18 } : { fast: 11, 
  *   stats:object, movesText:string, opening:{name,eco}|null, whiteCurve:number[]}>}
  */
 export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
-  const { depth = PASS_DEPTH.fast, onProgress, isCancelled } = opts;
+  const { depth = PASS_DEPTH.fast, multipv = 1, movetime = null, onProgress, isCancelled } = opts;
   const engine = getEngine();
   await engine.init();
 
@@ -71,19 +74,35 @@ export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
     fens.push(replay.fen());
   }
 
-  // 1) One evaluation per position (side-to-move view).
-  const evals = [];
-  for (let i = 0; i < fens.length; i++) {
+  // 1) One evaluation per position (side-to-move view). From the last position
+  // back to the first, keeping the engine's memory: what it found at the end
+  // (a mate, a won ending) then helps it judge the earlier moves correctly.
+  const evals = new Array(fens.length);
+  for (let k = 0; k < fens.length; k++) {
+    const i = fens.length - 1 - k;
     if (isCancelled?.()) return null;
     const pos = new Chess(fens[i]);
-    if (pos.isCheckmate()) evals.push({ score: { cp: -MATE_CP, mate: null }, pv: [], best: null, mated: true });
-    else if (pos.isDraw() || pos.isStalemate()) evals.push({ score: { cp: 0, mate: null }, pv: [], best: null });
+    const legal = pos.moves().length;
+    const memo = `${fens[i]}|${depth}|${multipv}|${movetime}`;
+    if (pos.isCheckmate()) evals[i] = { score: { cp: -MATE_CP, mate: null }, pv: [], best: null, mated: true, legal: 0 };
+    else if (pos.isDraw() || pos.isStalemate()) evals[i] = { score: { cp: 0, mate: null }, pv: [], best: null, legal };
+    else if (EVAL_MEMO.has(memo)) evals[i] = EVAL_MEMO.get(memo);
     else {
-      const res = await engine.analyze(fens[i], { depth, multipv: 1 });
+      const res = await engine.analyze(fens[i], { depth, multipv: Math.min(multipv, legal), movetime, keepHash: k > 0 });
       const top = res.lines[0] || { cp: 0, mate: null, pv: [], move: null };
-      evals.push({ score: { cp: top.cp, mate: top.mate }, pv: top.pv || [], best: top.move });
+      const second = res.lines[1] || null;
+      evals[i] = {
+        score: { cp: top.cp, mate: top.mate },
+        pv: top.pv || [],
+        best: top.move,
+        second: second ? { cp: second.cp, mate: second.mate } : null,
+        depth: res.depth,
+        legal,
+      };
+      if (EVAL_MEMO.size > 4000) EVAL_MEMO.clear();
+      EVAL_MEMO.set(memo, evals[i]);
     }
-    onProgress?.(i + 1, fens.length);
+    onProgress?.(k + 1, fens.length);
   }
 
   // White-perspective eval of position i, as text and as a clamped number for the graph.
@@ -100,6 +119,8 @@ export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
   });
 
   // 2) Classify every move.
+  const bookPlies = detectOpening(sanMoves)?.plies || 0;
+  let prevLoss = 0;
   const moves = verbose.map((m, i) => {
     const q = classifyMove({
       beforeScore: evals[i].score,
@@ -107,6 +128,22 @@ export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
       isBestMove: !!evals[i].best && evals[i].best.slice(0, 4) === m.from + m.to,
       playedMove: m,
     });
+    const e = evals[i];
+    const bestWin = winProbability(scoreToCp(e.score)) * 100;
+    const secondWin = e.second ? winProbability(scoreToCp(e.second)) * 100 : null;
+    const prev = verbose[i - 1];
+    const grade = gradeMove({
+      key: q.key,
+      winLoss: q.winLoss,
+      isBest: q.isBest,
+      gap: secondWin == null ? null : bestWin - secondWin,
+      secondWin,
+      recapture: !!(prev?.captured && m.captured && prev.to === m.to),
+      legal: e.legal ?? 2,
+      book: i < bookPlies,
+      prevLoss,
+    });
+    prevLoss = q.winLoss;
     return {
       ply: i + 1,
       moveNumber: Math.ceil((i + 1) / 2),
@@ -117,6 +154,8 @@ export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
       byLearner: learnerColor ? m.color === learnerColor : true,
       phase: phaseOf(fens[i], i + 1),
       quality: q.key,
+      grade,
+      accuracy: Math.round(moveAccuracy(q.winLoss)),
       isBest: q.isBest,
       winLoss: q.winLoss,
       cpLoss: Math.min(Math.round(q.cpLoss), MAX_REPORTED_CP_LOSS),
@@ -141,8 +180,17 @@ export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
     ...errors(moves.filter((m) => !m.byLearner), 2),
   ].sort((a, b) => a.ply - b.ply);
 
+  // Accuracy the lichess way (see gameAccuracy). Phases use the plain average
+  // of move accuracies.
+  const whiteWin = fens.map((fen, i) => {
+    if (evals[i].mated) return new Chess(fen).turn() === 'w' ? 0 : 100;
+    const s = whiteScore(i);
+    return winProbability(scoreToCp(s)) * 100;
+  });
+  const sideAccuracy = gameAccuracy(whiteWin, moves);
   const accuracyOf = (list) =>
-    list.length ? Math.max(0, Math.round(100 - list.reduce((a, m) => a + m.winLoss, 0) / list.length)) : null;
+    list.length ? Math.round(list.reduce((a, m) => a + moveAccuracy(m.winLoss), 0) / list.length) : null;
+  const gradeCounts = (list) => Object.fromEntries(GRADE_KEYS.map((g) => [g, list.filter((m) => m.grade === g).length]));
   const statsFor = (list) => {
     const count = (k) => list.filter((m) => m.quality === k).length;
     return {
@@ -153,7 +201,8 @@ export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
         })
       ),
       moves: list.length,
-      accuracy: list.length ? Math.max(0, Math.round(100 - list.reduce((a, m) => a + m.winLoss, 0) / list.length)) : 0,
+      accuracy: !list.length ? 0 : list.every((m) => m.color === list[0].color) ? Math.round(sideAccuracy[list[0].color] ?? 0) : accuracyOf(list),
+      grades: gradeCounts(list),
       avgLoss: list.length ? Math.round(list.reduce((a, m) => a + m.cpLoss, 0) / list.length) : 0,
       brilliant: count('brilliant'),
       good: count('good'),
@@ -173,5 +222,7 @@ export async function analyzeGame(sanMoves, learnerColor, opts = {}) {
     movesText,
     opening: detectOpening(sanMoves),
     whiteCurve,
+    accuracy: sideAccuracy,
+    engine: { depth, multipv, movetime },
   };
 }

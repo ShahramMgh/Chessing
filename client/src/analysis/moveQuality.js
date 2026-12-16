@@ -49,8 +49,10 @@ export function classifyMove({ beforeScore, afterScore, isBestMove, playedMove }
 
   const winBefore = winProbability(beforeCp);
   const winAfter = winProbability(afterCp);
-  const winLoss = Math.max(0, (winBefore - winAfter) * 100); // percentage points
-  const cpLoss = Math.max(0, beforeCp - afterCp);
+  // The engine's own first choice never loses anything: a gap between the two
+  // evaluations is only search noise (the next position was searched apart).
+  const winLoss = isBestMove ? 0 : Math.max(0, (winBefore - winAfter) * 100); // percentage points
+  const cpLoss = isBestMove ? 0 : Math.max(0, beforeCp - afterCp);
 
   let key;
   if (winLoss >= 30) key = 'blunder';
@@ -114,3 +116,87 @@ function exchangeGain(fen, square, targetValue) {
   return v;
 }
 
+
+// ---------------------------------------------------------------------------
+// Finer grades (as on chess.com) on top of the five base qualities above, and
+// accuracy as lichess computes it. The base `quality` stays for older code;
+// `grade` is what the review boards show.
+
+/** Display order, best first. */
+export const GRADE_ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+
+/**
+ * @param {object} a
+ * @param {string} a.key        base quality from classifyMove
+ * @param {number} a.winLoss    win chance lost, in points
+ * @param {boolean} a.isBest    the engine's first choice
+ * @param {number|null} a.gap   win points between the engine's best and second-best move (null without MultiPV 2)
+ * @param {number|null} a.secondWin win chance (0..100) after the second-best move
+ * @param {boolean} a.recapture the move takes back on the square the opponent just captured on
+ * @param {number} a.legal      number of legal moves
+ * @param {boolean} a.book      still inside known opening theory
+ * @param {number} a.prevLoss   win points the opponent's previous move gave away
+ */
+export function gradeMove({ key, winLoss, isBest, gap, secondWin, recapture, legal, book, prevLoss }) {
+  if (key === 'brilliant') return 'brilliant';
+  if (key === 'blunder') return 'blunder';
+  if (key === 'mistake' || key === 'inaccuracy') {
+    // A chance the opponent handed over, and this move gave most of it back.
+    if (prevLoss >= 15 && winLoss >= 10) return 'miss';
+    return key;
+  }
+  if (book) return 'book';
+  // The only good move: everything else is much worse, and it is not just a
+  // forced recapture or the only legal move, and the game was not won anyway.
+  if (isBest && gap != null && gap >= 15 && secondWin != null && secondWin < 85 && !recapture && legal > 1) return 'great';
+  if (isBest || winLoss < 0.5) return 'best';
+  if (winLoss < 2.5) return 'excellent';
+  return 'good';
+}
+
+/** Lichess move accuracy from the win points lost (0..100). */
+export function moveAccuracy(winLoss) {
+  const a = 103.1668100711649 * Math.exp(-0.04354415386753951 * winLoss) - 3.166924740191411 + 1;
+  return Math.max(0, Math.min(100, a));
+}
+
+const stdDev = (xs) => {
+  const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+  return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length);
+};
+
+/**
+ * Game accuracy per side, the lichess way: each move's accuracy, averaged with
+ * weights that grow where the game was sharp (win chances moving a lot), then
+ * blended with the harmonic mean so a few big errors count properly.
+ * @param {number[]} whiteWin win chance for White (0..100) of every position, start included
+ * @param {Array<{color:'w'|'b', winLoss:number}>} moves
+ * @returns {{w:number|null, b:number|null}}
+ */
+export function gameAccuracy(whiteWin, moves) {
+  const n = whiteWin.length;
+  if (n < 2) return { w: null, b: null };
+  const ws = Math.max(2, Math.min(8, Math.floor(n / 10)));
+  const windows = [];
+  for (let i = 0; i < Math.min(ws, n) - 2; i++) windows.push(whiteWin.slice(0, ws));
+  for (let i = 0; i + ws <= n; i++) windows.push(whiteWin.slice(i, i + ws));
+  const weights = windows.map((w) => Math.max(0.5, Math.min(12, stdDev(w))));
+  const out = {};
+  for (const side of ['w', 'b']) {
+    let wsum = 0;
+    let wacc = 0;
+    let hsum = 0;
+    let count = 0;
+    moves.forEach((m, i) => {
+      if (m.color !== side) return;
+      const acc = moveAccuracy(m.winLoss);
+      const w = weights[i] ?? 1;
+      wsum += w;
+      wacc += acc * w;
+      hsum += 1 / Math.max(acc, 1);
+      count++;
+    });
+    out[side] = count ? Math.round(((wacc / wsum + count / hsum) / 2) * 10) / 10 : null;
+  }
+  return out;
+}

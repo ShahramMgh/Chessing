@@ -13,6 +13,11 @@ import { useStrings, fmt } from '../lib/strings.js';
 import { REVIEW_STRINGS } from '../analysis/reviewStrings.js';
 import { useMoveSounds } from '../lib/useMoveSounds.js';
 import { moveInsights, QUALITY_BADGE, COLORS } from '../analysis/insights.js';
+import { GRADE_STYLE, gradeOfMove, useGrades } from '../analysis/grades.js';
+import GradeTable from '../components/GradeTable.jsx';
+import { useEngineLevel } from '../analysis/engineLevels.js';
+import { BidiContent, dirOf } from '../components/ui/AiText.jsx';
+import { useReviewLayers, LayerChips, InsightNotes, GradeChip } from '../components/ReviewLayers.jsx';
 import { Chess } from 'chess.js';
 import { PROFILE_STRINGS } from './profile/strings.js';
 import { DepthSwitch } from '../components/SettingsMenu.jsx';
@@ -23,6 +28,7 @@ export default function AnalysisView({ kind, id }) {
   const { t } = useI18n();
   const a = useAnalysisStore();
   const depth = useGameStore((s) => s.depth);
+  const engineLevel = useEngineLevel();
   const me = useAuthStore((s) => s.user);
   const [tab, setTab] = useState('moves');
   const [flip, setFlip] = useState(false);
@@ -102,7 +108,7 @@ export default function AnalysisView({ kind, id }) {
       a.open({
         source: { kind: 'local' },
         moves,
-        precomputed: fresh && gs.depth === depth ? gs.review.analysis : null,
+        precomputed: fresh ? gs.review.analysis : null,
         meta: {
           white: color === 'w' ? t.player : `Stockfish ${skill ?? ''}`,
           black: color === 'b' ? t.player : `Stockfish ${skill ?? ''}`,
@@ -118,7 +124,7 @@ export default function AnalysisView({ kind, id }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id, depth]);
+  }, [kind, id, engineLevel]);
 
   // Keyboard navigation.
   useEffect(() => {
@@ -327,7 +333,7 @@ function MoveCard({ a, m, t, depth, rs, notes }) {
       </div>
     );
   const canRetry = m.byLearner && ['inaccuracy', 'mistake', 'blunder'].includes(m.quality);
-  const q = QUALITY[m.quality];
+  const grade = gradeOfMove(m);
   const exp = a.explanations[a.ply];
   const deep = a.deepLines[a.ply];
   return (
@@ -337,9 +343,7 @@ function MoveCard({ a, m, t, depth, rs, notes }) {
           {m.moveNumber}
           {m.color === 'w' ? '.' : '...'} {m.san}
         </span>
-        <span className="rounded-md px-2 py-0.5 text-xs font-bold" style={{ background: `${q.color}26`, color: q.color }}>
-          {q.emoji} {t.moveQuality[m.quality]}
-        </span>
+        <GradeChip grade={grade} />
         <span className="fa-num ms-auto font-mono text-xs text-slate-400">
           {m.evalBefore} → {m.evalAfter}
         </span>
@@ -385,9 +389,9 @@ function MoveCard({ a, m, t, depth, rs, notes }) {
 
       <div className="mt-3">
         {exp?.text ? (
-          <p dir="auto" className="ai-text whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
+          <p dir={dirOf(exp.text)} className="ai-text whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
             <span className="mb-1 block text-xs font-bold text-indigo-300">♞ {t.coachName}</span>
-            {exp.text}
+            <BidiContent text={exp.text} />
             {exp.streaming && <span className="ml-0.5 inline-block h-4 w-1.5 animate-blink rounded-sm bg-indigo-300" />}
           </p>
         ) : (
@@ -494,9 +498,9 @@ function ExplorePanel({ a, t, rs, me }) {
       {cur && v.user && (
         <div>
           {exp?.text ? (
-            <p dir="auto" className="ai-text whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
+            <p dir={dirOf(exp.text)} className="ai-text whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
               <span className="mb-1 block text-xs font-bold text-indigo-300">♞ {t.coachName}</span>
-              {exp.text}
+              <BidiContent text={exp.text} />
               {exp.streaming && <span className="ml-0.5 inline-block h-4 w-1.5 animate-blink rounded-sm bg-indigo-300" />}
             </p>
           ) : me ? (
@@ -553,8 +557,8 @@ function RetryPanel({ a, t, rs }) {
           {fmt(rs.retryYouPlayed, { san: moveLabel, quality: `${QUALITY[m.quality].emoji} ${t.moveQuality[m.quality]}` })}
         </p>
       )}
-      <div className={`rounded-xl p-3 text-sm font-semibold ring-1 ${tone}`} dir="auto">
-        {msg}
+      <div className={`rounded-xl p-3 text-sm font-semibold ring-1 ${tone}`} dir={dirOf(msg)}>
+        <BidiContent text={msg} />
       </div>
       {r.status === 'solved' && a.variation && (() => {
         const cur = a.currentTry();
@@ -699,38 +703,42 @@ function Summary({ a, t }) {
         ))}
       </div>
 
+      {s.w.grades ? (
+        <GradeTable w={s.w.grades} b={s.b.grades} />
+      ) : (
       <table className="w-full text-sm">
-        <tbody>
-          {rows.map(([k, icon, color]) => (
-            <tr key={k} className="border-t border-white/5">
-              <td className="fa-num w-12 py-1.5 text-center font-bold text-white">{s.w[k]}</td>
-              <td className="py-1.5 text-center">
-                <span className="me-1.5 inline-block w-5 text-xs font-black" style={{ color }}>
-                  {icon}
-                </span>
-                <span className="text-slate-300">{ps.quality[k]}</span>
-              </td>
-              <td className="fa-num w-12 py-1.5 text-center font-bold text-white">{s.b[k]}</td>
-            </tr>
-          ))}
-          {['opening', 'middlegame', 'endgame'].map((ph) => (
-            <tr key={ph} className="border-t border-white/5">
-              <td className="fa-num py-1.5 text-center text-xs font-bold" style={{ color: phaseColor(s.w.phases?.[ph]?.accuracy) }}>
-                {phaseIcon(s.w.phases?.[ph]?.accuracy)} {s.w.phases?.[ph]?.accuracy ?? ''}
-              </td>
-              <td className="py-1.5 text-center text-slate-400">{ps.phase[ph]}</td>
-              <td className="fa-num py-1.5 text-center text-xs font-bold" style={{ color: phaseColor(s.b.phases?.[ph]?.accuracy) }}>
-                {phaseIcon(s.b.phases?.[ph]?.accuracy)} {s.b.phases?.[ph]?.accuracy ?? ''}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <tbody>
+            {rows.map(([k, icon, color]) => (
+              <tr key={k} className="border-t border-white/5">
+                <td className="fa-num w-12 py-1.5 text-center font-bold text-white">{s.w[k]}</td>
+                <td className="py-1.5 text-center">
+                  <span className="me-1.5 inline-block w-5 text-xs font-black" style={{ color }}>
+                    {icon}
+                  </span>
+                  <span className="text-slate-300">{ps.quality[k]}</span>
+                </td>
+                <td className="fa-num w-12 py-1.5 text-center font-bold text-white">{s.b[k]}</td>
+              </tr>
+            ))}
+            {['opening', 'middlegame', 'endgame'].map((ph) => (
+              <tr key={ph} className="border-t border-white/5">
+                <td className="fa-num py-1.5 text-center text-xs font-bold" style={{ color: phaseColor(s.w.phases?.[ph]?.accuracy) }}>
+                  {phaseIcon(s.w.phases?.[ph]?.accuracy)} {s.w.phases?.[ph]?.accuracy ?? ''}
+                </td>
+                <td className="py-1.5 text-center text-slate-400">{ps.phase[ph]}</td>
+                <td className="fa-num py-1.5 text-center text-xs font-bold" style={{ color: phaseColor(s.b.phases?.[ph]?.accuracy) }}>
+                  {phaseIcon(s.b.phases?.[ph]?.accuracy)} {s.b.phases?.[ph]?.accuracy ?? ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <div>
         <div className="panel-label">🎓 {t.reviewTitle}</div>
         {a.meta?.review ? (
-          <p dir="auto" className="ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
-            {a.meta.review}
+          <p dir={dirOf(a.meta.review)} className="ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
+            <BidiContent text={a.meta.review} />
             {a.reviewState === 'writing' && <span className="ml-0.5 inline-block h-4 w-1.5 animate-blink rounded-sm bg-indigo-300" />}
           </p>
         ) : (
@@ -746,86 +754,3 @@ function Summary({ a, t }) {
   );
 }
 
-// Review board layers, remembered between visits.
-const LAYER_KEY = 'cm_review_layers';
-const LAYER_DEFAULT = { best: true, threat: true, control: false, line: false };
-function useReviewLayers() {
-  const [layers, setLayersState] = useState(() => {
-    try {
-      return { ...LAYER_DEFAULT, ...JSON.parse(localStorage.getItem(LAYER_KEY) || '{}') };
-    } catch {
-      return LAYER_DEFAULT;
-    }
-  });
-  const setLayers = (next) => {
-    setLayersState(next);
-    try {
-      localStorage.setItem(LAYER_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  };
-  return [layers, setLayers];
-}
-
-function LayerChips({ layers, setLayers, rs }) {
-  const items = [
-    ['best', '🟢', rs.layerBest],
-    ['threat', '🔴', rs.layerThreat],
-    ['control', '🟦', rs.layerControl],
-    ['line', '🔢', rs.layerLine],
-  ];
-  return (
-    <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-      {items.map(([k, icon, label]) => (
-        <button
-          key={k}
-          onClick={() => setLayers({ ...layers, [k]: !layers[k] })}
-          aria-pressed={layers[k]}
-          className={`rounded-full px-3 py-1 text-[11px] font-bold ring-1 transition ${
-            layers[k] ? 'bg-indigo-500/20 text-indigo-100 ring-indigo-400/40' : 'text-slate-500 ring-white/10 hover:bg-white/5'
-          }`}
-        >
-          {icon} {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Short, engine-grounded observations about the selected move.
-function InsightNotes({ notes, t, rs }) {
-  const piece = (p) => t.pieces?.[p] || p;
-  const text = (n) => {
-    switch (n.key) {
-      case 'attacksLoose':
-        return { icon: '🎯', s: fmt(rs.insAttacksLoose, { piece: piece(n.piece), square: n.square }) };
-      case 'attacksBig':
-        return { icon: '🎯', s: fmt(rs.insAttacksBig, { piece: piece(n.piece), square: n.square }) };
-      case 'moreSquares':
-        return { icon: '🟦', s: fmt(rs.insMoreSquares, { n: n.n, was: n.was }) };
-      case 'lineWins':
-        return { icon: '⚔️', s: fmt(rs.insLineWins, { san: n.san, n: n.n }) };
-      case 'lineLoses':
-        return { icon: '⚠️', s: fmt(rs.insLineLoses, { san: n.san, n: n.n }) };
-      case 'replyCheck':
-        return { icon: '♚', s: fmt(rs.insReplyCheck, { san: n.san }) };
-      default:
-        return null;
-    }
-  };
-  return (
-    <ul className="mt-3 flex flex-col gap-1.5">
-      {notes.map((n, i) => {
-        const x = text(n);
-        if (!x) return null;
-        return (
-          <li key={i} className="flex items-start gap-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-xs leading-5 text-slate-200 ring-1 ring-white/5">
-            <span>{x.icon}</span>
-            <span dir="auto" className="ai-text">{x.s}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}

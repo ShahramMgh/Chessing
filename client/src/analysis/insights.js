@@ -2,19 +2,15 @@
 // and the rules of chess (no AI): what to draw on the board and a few short
 // observations. Used by the review board's layers.
 import { Chess } from 'chess.js';
+import { GRADE_STYLE, gradeOfMove } from './grades.js';
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const SQUARES = [];
 for (const r of '87654321') for (const f of 'abcdefgh') SQUARES.push(f + r);
 
-export const QUALITY_BADGE = {
-  brilliant: { text: '!!', color: '#14b8a6' },
-  best: { text: '★', color: '#16a34a' },
-  good: { text: '✓', color: '#65a30d' },
-  inaccuracy: { text: '?!', color: '#ca8a04' },
-  mistake: { text: '?', color: '#ea580c' },
-  blunder: { text: '??', color: '#dc2626' },
-};
+
+/** Badge (symbol + colour) for a grade. */
+export const QUALITY_BADGE = Object.fromEntries(Object.entries(GRADE_STYLE).map(([k, v]) => [k, { text: v.symbol, color: v.color }]));
 
 export const COLORS = {
   best: 'rgba(34, 197, 94, 0.92)',
@@ -78,10 +74,10 @@ export function moveInsights(m, fenBefore, fenAfter, layers) {
   if (!m || !after) return { annotations: ann, notes };
 
   // Always: the quality badge and a glow on the piece that moved.
-  const qKey = m.quality === 'good' && m.isBest ? 'best' : m.quality;
+  const qKey = gradeOfMove(m);
   const badge = QUALITY_BADGE[qKey] || QUALITY_BADGE.good;
   ann.badges.push({ square: m.to, ...badge });
-  ann.glows.push({ square: m.to, color: badge.color, pulse: qKey === 'brilliant' || qKey === 'best' });
+  ann.glows.push({ square: m.to, color: badge.color, pulse: ['brilliant', 'great', 'best'].includes(qKey) });
 
   // The engine's better move (from the position before).
   if (layers.best && !m.isBest && m.bestUci) {

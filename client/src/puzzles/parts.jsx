@@ -9,6 +9,7 @@ import { navigate } from '../lib/router.js';
 import { usePuzzleStore } from './puzzleStore.js';
 import { PUZZLE_STRINGS, THEME_META, themeText } from './strings.js';
 import Sparkline from './Sparkline.jsx';
+import { BidiContent, dirOf } from '../components/ui/AiText.jsx';
 
 /** The player's puzzle rating, its last change, and a sparkline of recent ratings. */
 export function RatingCard() {
@@ -132,8 +133,8 @@ export function ExplainBox({ puzzle, enabled }) {
   return (
     <div className="animate-bubble-pop rounded-xl bg-indigo-500/[0.07] p-3 ring-1 ring-indigo-400/20">
       <div className="mb-1 text-xs font-bold text-indigo-200">♞ Master Kian</div>
-      <p dir="auto" className="ai-text whitespace-pre-wrap text-sm leading-6 text-slate-100">
-        {text || <span className="text-slate-400">{t.explaining}</span>}
+      <p dir={dirOf(text)} className="ai-text whitespace-pre-wrap text-sm leading-6 text-slate-100">
+        {text ? <BidiContent text={text} /> : <span className="text-slate-400">{t.explaining}</span>}
         {state === 'streaming' && <span className="ms-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink bg-indigo-300" />}
       </p>
     </div>

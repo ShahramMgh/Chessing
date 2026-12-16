@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { Chess } from 'chess.js';
 import { getEngine, engineIsFast } from '../engine/stockfishEngine.js';
-import { analyzeGame, PASS_DEPTH, summarizeAnalysis } from '../analysis/gameAnalysis.js';
+import { analyzeGame, summarizeAnalysis } from '../analysis/gameAnalysis.js';
+import { getEngineLevel, levelParams, deepEnough } from '../analysis/engineLevels.js';
 import { api } from '../lib/api.js';
 import { extractFeatures } from '../analysis/positionFeatures.js';
 import { toWhiteScore, pvToSan } from '../lib/chessUtils.js';
@@ -91,12 +92,14 @@ export const useAnalysisStore = create((set, get) => ({
   async open({ source, moves, meta, precomputed = null }) {
     const seq = ++loadSeq;
     set({ ...EMPTY(), source, meta, moves, status: 'analyzing', ply: moves.length });
-    const depth = useGameStore.getState().depth;
-    let analysis = precomputed;
+    // Stockfish strength from Settings; the post-game pass is reused only when
+    // it was at least that deep.
+    const level = getEngineLevel();
+    let analysis = precomputed && deepEnough(precomputed, level) ? precomputed : null;
     if (!analysis) {
       try {
         analysis = await analyzeGame(moves, meta?.learnerColor ?? null, {
-          depth: PASS_DEPTH[depth],
+          ...levelParams(level),
           isCancelled: () => seq !== loadSeq,
           onProgress: (done, total) => seq === loadSeq && set({ progress: { done, total } }),
         });

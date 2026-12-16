@@ -8,6 +8,7 @@ import { botById } from '../bots/roster.js';
 import { MAX_STARS } from '../bots/botRecord.js';
 import { useStrings } from '../lib/strings.js';
 import { STAR_STRINGS } from '../bots/starStrings.js';
+import { BidiContent, dirOf } from './ui/AiText.jsx';
 
 // End-of-game overlay: result, an accuracy ring, a breakdown of move quality,
 // the professor's review (Stockfish analysis of every move, explained by the
@@ -211,8 +212,8 @@ function Review({ review, t }) {
 
       {review.status === 'writing' && !review.text && <p className="text-xs text-slate-400">{t.reviewWriting}</p>}
       {review.text && (
-        <p dir="auto" className="ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
-          {review.text}
+        <p dir={dirOf(review.text)} className="ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-100">
+          <BidiContent text={review.text} />
           {review.status === 'writing' && (
             <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-indigo-300" />
           )}

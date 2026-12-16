@@ -8,9 +8,22 @@ import { useAuthStore } from '../store/authStore.js';
 import { DepthSwitch } from '../components/SettingsMenu.jsx';
 import ChessBoardView from '../components/ui/ChessBoardView.jsx';
 import EvalGraph from '../components/EvalGraph.jsx';
-import { analyseClassic, fullName, loadClassics } from './classicsData.js';
+import { analyseClassic, forServer, fullName, loadCachedClassic, loadClassics } from './classicsData.js';
+import { levelParams, useEngineLevel } from '../analysis/engineLevels.js';
+import { moveInsights } from '../analysis/insights.js';
+import { GRADE_STYLE, gradeOfMove, useGrades } from '../analysis/grades.js';
+import { useReviewLayers, LayerChips, InsightNotes, GradeChip } from '../components/ReviewLayers.jsx';
+import GradeTable from '../components/GradeTable.jsx';
+import { REVIEW_STRINGS } from '../analysis/reviewStrings.js';
+import { useStrings } from '../lib/strings.js';
+import { judgeTry, sanToUci } from './explore.js';
+import LinePreview from '../components/LinePreview.jsx';
+import { streamCoach } from '../api/coach.js';
+import { extractFeatures } from '../analysis/positionFeatures.js';
+import { learnerRating } from '../store/authStore.js';
 import { ResultChip } from './parts.jsx';
 import { useMoveSounds } from '../lib/useMoveSounds.js';
+import { BidiContent, dirOf } from '../components/ui/AiText.jsx';
 
 // One famous game: replay it, see Stockfish's verdict and Master Kian's story.
 export default function GamePage({ id, s, lang, fmt, t }) {
@@ -22,6 +35,15 @@ export default function GamePage({ id, s, lang, fmt, t }) {
   const [playing, setPlaying] = useState(false);
   const depth = useGameStore((st) => st.depth);
   const user = useAuthStore((st) => st.user);
+  const level = useEngineLevel();
+  const [layers, setLayers] = useReviewLayers();
+  const rs = useStrings(REVIEW_STRINGS);
+  // "What if?": moves you try instead of the game's, judged by Stockfish.
+  const [explore, setExplore] = useState(null); // { fromPly, moves: [chess.js verbose moves] }
+  const [tries, setTries] = useState({}); // '<fen>|<san>' -> judgement | 'pending' | null
+  const [tryExpl, setTryExpl] = useState({}); // '<fen>|<san>' -> { text, streaming, error }
+  const exploreRef = useRef(null);
+  exploreRef.current = explore;
 
   // Explanation + analysis state.
   const [expl, setExpl] = useState(null); // { story, moments, analysis } | null
@@ -66,6 +88,13 @@ export default function GamePage({ id, s, lang, fmt, t }) {
   }, [san]);
   const last = positions.length - 1;
 
+  // A move-by-move analysis kept in this browser for this game and engine level.
+  useEffect(() => {
+    if (!game) return;
+    const kept = loadCachedClassic(game.id, level);
+    if (kept) setAnalysis(kept);
+  }, [game, level]);
+
   // Cached explanation for this language/depth (free for everyone).
   useEffect(() => {
     if (!game) return;
@@ -93,7 +122,13 @@ export default function GamePage({ id, s, lang, fmt, t }) {
   useMoveSounds(san, ply);
 
   // Step / autoplay / keyboard.
-  const go = useCallback((p) => setPly((cur) => Math.max(0, Math.min(last, typeof p === 'function' ? p(cur) : p))), [last]);
+  const go = useCallback(
+    (p) => {
+      setExplore(null);
+      setPly((cur) => Math.max(0, Math.min(last, typeof p === 'function' ? p(cur) : p)));
+    },
+    [last]
+  );
   useEffect(() => {
     if (!playing) return;
     if (ply >= last) {
@@ -106,6 +141,12 @@ export default function GamePage({ id, s, lang, fmt, t }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.closest('input, textarea, select')) return;
+      // In your own line: ← takes back your last move, Esc returns to the game.
+      if (exploreRef.current && (e.key === 'ArrowLeft' || e.key === 'Escape')) {
+        e.preventDefault();
+        if (e.key === 'Escape') return setExplore(null);
+        return setExplore((x) => (x && x.moves.length > 1 ? { ...x, moves: x.moves.slice(0, -1) } : null));
+      }
       if (e.key === 'ArrowRight') go((p) => p + 1);
       else if (e.key === 'ArrowLeft') go((p) => p - 1);
       else if (e.key === 'Home') go(0);
@@ -117,13 +158,25 @@ export default function GamePage({ id, s, lang, fmt, t }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [go, last]);
 
+  const lastTry = explore ? explore.moves[explore.moves.length - 1] : null;
+  const tryKey = lastTry ? `${lastTry.before}|${lastTry.san}` : null;
+  useEffect(() => {
+    if (!lastTry || tries[tryKey] !== undefined) return;
+    setTries((x) => ({ ...x, [tryKey]: 'pending' }));
+    judgeTry(lastTry, level).then(
+      (j) => setTries((x) => ({ ...x, [tryKey]: j })),
+      () => setTries((x) => ({ ...x, [tryKey]: null }))
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tryKey, level]);
+
   const runAnalysis = useCallback(async () => {
     cancelRef.current = false;
     setProgress({ done: 0, total: san.length + 1 });
-    const a = await analyseClassic(san, depth, (done, total) => setProgress({ done, total }), () => cancelRef.current);
+    const a = await analyseClassic(game?.id, san, level, (done, total) => setProgress({ done, total }), () => cancelRef.current);
     if (a) setAnalysis(a);
     return a;
-  }, [san, depth]);
+  }, [san, level, game]);
 
   const explain = async () => {
     setExplError(null);
@@ -135,7 +188,7 @@ export default function GamePage({ id, s, lang, fmt, t }) {
         if (!a) return setExplState('none');
       }
       setExplState('writing');
-      const d = await api(`/api/classics/${encodeURIComponent(game.id)}/explain`, { method: 'POST', body: { lang, depth, analysis: a } });
+      const d = await api(`/api/classics/${encodeURIComponent(game.id)}/explain`, { method: 'POST', body: { lang, depth, analysis: forServer(a) } });
       setExpl(d);
       setExplState('ready');
       loadClassics(true); // refresh "explained" badges
@@ -159,10 +212,102 @@ export default function GamePage({ id, s, lang, fmt, t }) {
   if (!game) return <div className="panel h-[520px] animate-pulse" />;
 
   const cur = positions[ply];
+  const shownFen = lastTry ? lastTry.after : cur.fen;
+  const judgement = tryKey && tries[tryKey] && tries[tryKey] !== 'pending' ? tries[tryKey] : null;
+  const onBoardMove = (from, to) => {
+    let m;
+    try {
+      m = new Chess(shownFen).move({ from, to, promotion: 'q' });
+    } catch {
+      return false;
+    }
+    setPlaying(false);
+    // Playing the game's own next move just follows the game.
+    if (!explore && ply < last && san[ply] === m.san) {
+      go(ply + 1);
+      return true;
+    }
+    setExplore((x) => (x ? { ...x, moves: [...x.moves, m] } : { fromPly: ply, moves: [m] }));
+    return true;
+  };
+  const legalTargets = (sq) => {
+    try {
+      return new Chess(shownFen).moves({ square: sq, verbose: true }).map((x) => ({ to: x.to, capture: !!x.captured }));
+    } catch {
+      return [];
+    }
+  };
+  const playReply = () => {
+    const first = judgement?.replyLineSan?.[0];
+    if (!first || !lastTry) return;
+    try {
+      const m = new Chess(lastTry.after).move(first);
+      setExplore((x) => ({ ...x, moves: [...x.moves, m] }));
+    } catch {
+      /* ignore */
+    }
+  };
+  const explainTry = async () => {
+    if (!lastTry || !judgement || !user) return;
+    const k = tryKey;
+    if (tryExpl[k]?.text || tryExpl[k]?.streaming) return;
+    const patch = (p) => setTryExpl((x) => ({ ...x, [k]: { ...x[k], ...p } }));
+    patch({ text: '', streaming: true, error: null });
+    const gs = useGameStore.getState();
+    const history = [...san.slice(0, explore.fromPly), ...explore.moves.slice(0, -1).map((x) => x.san)];
+    const plyNo = history.length + 1;
+    try {
+      let text = '';
+      await streamCoach(
+        {
+          mode: 'analysis',
+          language: lang,
+          depth,
+          rating: learnerRating(gs.declaredRating),
+          playerColor: lastTry.color === 'w' ? 'white' : 'black',
+          byLearner: true,
+          history,
+          opening: game.opening?.name || null,
+          features: extractFeatures(lastTry.before, {}),
+          move: {
+            moveNumber: Math.ceil(plyNo / 2),
+            color: lastTry.color,
+            san: lastTry.san,
+            quality: judgement.quality,
+            cpLoss: 0,
+            evalBefore: judgement.evalBefore,
+            evalAfter: judgement.evalAfter,
+            isBest: judgement.isBest,
+            bestSan: judgement.bestSan,
+            bestLineSan: judgement.bestLineSan,
+            replyLineSan: judgement.replyLineSan,
+          },
+        },
+        (chunk) => {
+          for (const ch of chunk) {
+            if (ch === '\u0001' || ch === '\u0002') text = '';
+            else text += ch;
+          }
+          patch({ text });
+        }
+      );
+      patch({ streaming: false });
+    } catch {
+      patch({ streaming: false, error: true });
+    }
+  };
+  const tryInsight =
+    lastTry && judgement
+      ? moveInsights({ ...lastTry, grade: judgement.grade, quality: judgement.quality, isBest: judgement.isBest, bestUci: judgement.bestUci, replyLineSan: judgement.replyLineSan }, lastTry.before, lastTry.after, layers)
+      : null;
   const keyMoments = analysis?.keyMoments || [];
   const moment = keyMoments.find((m) => m.ply === ply);
+  const full = analysis?.moves?.length === san.length ? analysis.moves : null;
+  const mv = full && ply > 0 ? full[ply - 1] : null;
+  const insight = mv ? moveInsights(mv, positions[ply - 1].fen, positions[ply].fen, layers) : null;
+  const stale = full && analysis.engine && analysis.engine.depth < levelParams(level).depth;
   const arrows = [];
-  if (moment?.bestSan) {
+  if (!full && moment?.bestSan) {
     try {
       const mv = new Chess(positions[ply - 1].fen).move(moment.bestSan);
       arrows.push([mv.from, mv.to, 'rgba(34,197,94,0.85)']);
@@ -199,8 +344,20 @@ export default function GamePage({ id, s, lang, fmt, t }) {
           <div className="mx-auto w-full" style={{ maxWidth: 'min(100%, calc(100vh - 210px))' }}>
             <NameBar name={topName} elo={topElo} />
             <div className="relative my-2">
-              <ChessBoardView fen={cur.fen} orientation={flipped ? 'black' : 'white'} lastMove={cur.move ? { from: cur.move.from, to: cur.move.to } : null} arrows={arrows} />
-              {quality && QUALITY[quality] && quality !== 'good' && (
+              {explore && (
+                <ExploreBanner explore={explore} s={s} onBack={() => setExplore(null)} />
+              )}
+              <ChessBoardView
+                fen={shownFen}
+                orientation={flipped ? 'black' : 'white'}
+                lastMove={lastTry ? { from: lastTry.from, to: lastTry.to } : cur.move ? { from: cur.move.from, to: cur.move.to } : null}
+                arrows={explore ? [] : arrows}
+                annotations={explore ? tryInsight?.annotations || null : insight?.annotations || null}
+                interactive
+                legalTargets={legalTargets}
+                onMove={onBoardMove}
+              />
+              {!explore && !full && quality && QUALITY[quality] && quality !== 'good' && (
                 <span
                   className="pop-in absolute end-3 top-3 rounded-lg px-2 py-1 text-xs font-bold shadow"
                   style={{ background: QUALITY[quality].color, color: '#fff' }}
@@ -227,6 +384,7 @@ export default function GamePage({ id, s, lang, fmt, t }) {
               ))}
             </div>
             <p className="mt-1.5 text-center text-[11px] text-slate-500">{s.keys}</p>
+            {(explore ? judgement : mv) && <LayerChips layers={layers} setLayers={setLayers} rs={rs} />}
           </div>
 
           {/* Evaluation graph + key moments */}
@@ -241,7 +399,30 @@ export default function GamePage({ id, s, lang, fmt, t }) {
               )}
             </div>
             {analysis?.curve?.length ? (
-              <EvalGraph curve={analysis.curve} moves={graphMoves} ply={ply} onSelect={go} />
+              <>
+                <EvalGraph curve={analysis.curve} moves={graphMoves} ply={ply} onSelect={go} />
+                {analysis.engine && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span className="fa-num">{fmt(s.engineUsed, { d: analysis.engine.depth })}</span>
+                    {stale && !(progress.total && progress.done < progress.total) && (
+                      <button onClick={runAnalysis} className="font-semibold text-indigo-300 hover:text-indigo-200">
+                        🔬 {fmt(s.reanalyse, { d: levelParams(level).depth })}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {progress.total > 0 && progress.done < progress.total && (
+                  <div className="mt-2">
+                    <Progress done={progress.done} total={progress.total} label={fmt(s.analysing, progress)} />
+                  </div>
+                )}
+                {analysis.grades && (
+                  <div className="mt-4">
+                    <div className="panel-label">{s.report}</div>
+                    <GradeTable w={analysis.grades.w} b={analysis.grades.b} />
+                  </div>
+                )}
+              </>
             ) : explState === 'analysing' || (progress.total && progress.done < progress.total) ? (
               <Progress done={progress.done} total={progress.total} label={fmt(s.analysing, progress)} />
             ) : (
@@ -309,8 +490,8 @@ export default function GamePage({ id, s, lang, fmt, t }) {
             )}
             <div className="mt-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
               <div className="panel-label">{s.whyFamous}</div>
-              <p className="text-sm leading-6 text-slate-300" dir="auto">
-                {game.why?.[lang] || game.why?.en}
+              <p className="text-sm leading-6 text-slate-300" dir={dirOf(game.why?.[lang] || game.why?.en)}>
+                <BidiContent text={game.why?.[lang] || game.why?.en} />
               </p>
             </div>
           </section>
@@ -328,7 +509,43 @@ export default function GamePage({ id, s, lang, fmt, t }) {
             onExplain={explain}
           />
 
-          <MoveList san={san} ply={ply} go={go} qualities={analysis?.qualities} s={s} />
+          {explore ? (
+            <TryCard
+              s={s}
+              fmt={fmt}
+              rs={rs}
+              t={t}
+              mv={lastTry}
+              judgement={judgement}
+              pending={tries[tryKey] === 'pending'}
+              notes={tryInsight?.notes || []}
+              gameSan={explore.moves.length === 1 ? san[explore.fromPly] : null}
+              orientation={flipped ? 'black' : 'white'}
+              user={user}
+              expl={tryExpl[tryKey]}
+              onReply={playReply}
+              onExplain={explainTry}
+              onBack={() => setExplore(null)}
+            />
+          ) : (
+          <MoveCard
+            fenBefore={ply > 0 ? positions[ply - 1].fen : null}
+            fenAfter={cur.fen}
+            orientation={flipped ? 'black' : 'white'}
+            s={s}
+            fmt={fmt}
+            rs={rs}
+            t={t}
+            mv={mv}
+            full={!!full}
+            notes={insight?.notes || []}
+            busy={progress.total > 0 && progress.done < progress.total}
+            progress={progress}
+            onAnalyse={runAnalysis}
+          />
+          )}
+
+          <MoveList san={san} ply={ply} go={go} qualities={analysis?.qualities} grades={full?.map((m) => m.grade)} s={s} />
         </div>
       </div>
     </div>
@@ -379,13 +596,13 @@ function Professor({ s, fmt, user, state, error, expl, ply, san, progress, onExp
               <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
                 {s.momentHere} · <span dir="ltr">{Math.ceil(ply / 2)}{ply % 2 ? '.' : '…'} {san[ply - 1]}</span>
               </div>
-              <p className="ai-text text-sm leading-6 text-slate-100" dir="auto">
-                {momentText}
+              <p className="ai-text text-sm leading-6 text-slate-100" dir={dirOf(momentText)}>
+                <BidiContent text={momentText} />
               </p>
             </div>
           )}
-          <div className="max-h-[360px] overflow-y-auto ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-200" dir="auto">
-            {expl.story}
+          <div className="max-h-[360px] overflow-y-auto ai-text whitespace-pre-wrap text-[14px] leading-7 text-slate-200" dir={dirOf(expl.story)}>
+            <BidiContent text={expl.story} />
           </div>
           <p className="text-[11px] text-slate-500">💾 {s.cachedNote}</p>
         </div>
@@ -423,7 +640,9 @@ function Professor({ s, fmt, user, state, error, expl, ply, san, progress, onExp
   );
 }
 
-function MoveList({ san, ply, go, qualities, s }) {
+const LIST_MARKS = new Set(['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder']);
+
+function MoveList({ san, ply, go, qualities, grades, s }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current?.querySelector('[data-active="1"]')?.scrollIntoView({ block: 'nearest' });
@@ -433,7 +652,9 @@ function MoveList({ san, ply, go, qualities, s }) {
   const cell = (i) => {
     if (i >= san.length) return <span />;
     const q = qualities?.[i];
-    const mark = q && q !== 'good' ? QUALITY[q] : null;
+    const g = grades?.[i];
+    const mark = grades ? null : q && q !== 'good' ? QUALITY[q] : null;
+    const gMark = g && LIST_MARKS.has(g) ? GRADE_STYLE[g] : null;
     const active = ply === i + 1;
     return (
       <button
@@ -445,6 +666,11 @@ function MoveList({ san, ply, go, qualities, s }) {
       >
         {san[i]}
         {mark && <span className="h-1.5 w-1.5 rounded-full" style={{ background: mark.color }} />}
+        {gMark && (
+          <span className="text-[11px] font-black" style={{ color: gMark.color }}>
+            {gMark.symbol}
+          </span>
+        )}
       </button>
     );
   };
@@ -462,6 +688,228 @@ function MoveList({ san, ply, go, qualities, s }) {
           ))}
         </div>
       </div>
+    </section>
+  );
+}
+
+// The selected move, graded: what it was worth, the better move and the line.
+function MoveCard({ s, fmt, rs, t, mv, full, notes, busy, progress, onAnalyse, fenBefore, fenAfter, orientation }) {
+  const g = useGrades();
+  const [show, setShow] = useState(null); // 'better' | 'next'
+  useEffect(() => setShow(null), [mv]);
+  if (!full) {
+    return (
+      <section className="panel p-4">
+        <div className="panel-label">{s.thisMove}</div>
+        {busy ? (
+          <Progress done={progress.done} total={progress.total} label={fmt(s.analysing, progress)} />
+        ) : (
+          <button onClick={onAnalyse} className="btn-primary w-full py-2.5 text-sm">
+            🔬 {s.analyseMoves}
+          </button>
+        )}
+        <p className="mt-2 text-xs leading-5 text-slate-500">{s.stepHint}</p>
+      </section>
+    );
+  }
+  if (!mv) {
+    return (
+      <section className="panel p-4">
+        <div className="panel-label">{s.thisMove}</div>
+        <p className="text-xs leading-5 text-slate-400">{s.stepHint}</p>
+      </section>
+    );
+  }
+  const grade = gradeOfMove(mv);
+  return (
+    <section className="panel p-4">
+      <div className="flex flex-wrap items-center gap-2" dir="ltr">
+        <span className="font-mono text-lg font-extrabold text-slate-100">
+          {Math.ceil(mv.ply / 2)}
+          {mv.color === 'w' ? '.' : '...'} {mv.san}
+        </span>
+        <GradeChip grade={grade} />
+        <span className="fa-num ms-auto font-mono text-xs text-slate-400">
+          {mv.evalBefore} → {mv.evalAfter}
+        </span>
+      </div>
+      <p className="mt-1.5 text-xs leading-5 text-slate-400" dir="auto">
+        {g.hint(grade)}
+      </p>
+      {!mv.isBest && mv.bestSan && (
+        <div className="mt-3 rounded-xl bg-emerald-500/10 p-3 ring-1 ring-emerald-400/20">
+          <div className="text-xs font-bold text-emerald-300">
+            {s.bestWas}{' '}
+            <span className="font-mono" dir="ltr">
+              {mv.bestSan}
+            </span>
+          </div>
+          {mv.bestLineSan?.length > 1 && (
+            <div className="mt-1 font-mono text-[11px] leading-5 text-emerald-200/70" dir="ltr">
+              {s.engineLine}: {mv.bestLineSan.join(' ')}
+            </div>
+          )}
+        </div>
+      )}
+      {notes.length > 0 && <InsightNotes notes={notes} t={t} rs={rs} />}
+      <PreviewButtons
+        items={[
+          !mv.isBest && mv.bestLineSan?.length ? ['better', s.previewBetter, fenBefore, mv.bestLineSan] : null,
+          mv.replyLineSan?.length ? ['next', s.previewNext, fenAfter, mv.replyLineSan] : null,
+        ]}
+        show={show}
+        setShow={setShow}
+        orientation={orientation}
+        t={t}
+      />
+      <p className="mt-3 text-[11px] leading-4 text-slate-500">♟ {s.tryHint}</p>
+    </section>
+  );
+}
+
+// Buttons that open a small board playing a line (the better move, what follows).
+function PreviewButtons({ items, show, setShow, orientation, t }) {
+  const list = items.filter(Boolean);
+  if (!list.length) return null;
+  const open = list.find(([k]) => k === show);
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap gap-1.5">
+        {list.map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setShow(show === k ? null : k)}
+            aria-pressed={show === k}
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ring-1 transition ${
+              show === k ? 'bg-violet-500/25 text-violet-100 ring-violet-400/50' : 'bg-white/[0.04] text-slate-300 ring-white/10 hover:bg-white/[0.08]'
+            }`}
+          >
+            ▶ {label}
+          </button>
+        ))}
+      </div>
+      {open && <LinePreview key={open[0] + open[2]} line={{ fen: open[2], moves: sanToUci(open[2], open[3]) }} orientation={orientation} labels={t.previewControls} />}
+    </div>
+  );
+}
+
+// The line you are trying, above the board.
+function ExploreBanner({ explore, s, onBack }) {
+  const startPly = explore.fromPly; // moves played before your first one
+  const label = explore.moves
+    .map((m, i) => {
+      const p = startPly + i; // 0-based ply index of this move
+      const no = Math.floor(p / 2) + 1;
+      return p % 2 === 0 ? `${no}. ${m.san}` : i === 0 ? `${no}… ${m.san}` : m.san;
+    })
+    .join(' ');
+  return (
+    <div className="mb-2 flex items-center gap-2 rounded-xl bg-violet-500/15 px-3 py-1.5 text-xs ring-1 ring-violet-400/30">
+      <span className="font-bold text-violet-200">✏️ {s.yourLine}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-violet-100" dir="ltr">
+        {label}
+      </span>
+      <button onClick={onBack} className="shrink-0 rounded-lg bg-white/10 px-2 py-1 font-bold text-slate-100 hover:bg-white/15">
+        ↩ {s.backToGame}
+      </button>
+    </div>
+  );
+}
+
+// A move you tried: Stockfish's verdict, its answer, mates and previews.
+function TryCard({ s, fmt, rs, t, mv, judgement: j, pending, notes, gameSan, orientation, user, expl, onReply, onExplain, onBack }) {
+  const g = useGrades();
+  const [show, setShow] = useState(null);
+  useEffect(() => setShow(null), [mv]);
+  if (!mv) return null;
+  const moveNo = (() => {
+    const parts = mv.before.split(' ');
+    const n = Number(parts[5]) || 1;
+    return mv.color === 'w' ? `${n}.` : `${n}...`;
+  })();
+  const side = (c) => (c === 'w' ? s.white : s.black);
+  return (
+    <section className="panel p-4 ring-1 ring-violet-400/30">
+      <div className="flex flex-wrap items-center gap-2" dir="ltr">
+        <span className="font-mono text-lg font-extrabold text-slate-100">
+          {moveNo} {mv.san}
+        </span>
+        {j && <GradeChip grade={j.grade} />}
+        {j && (
+          <span className="fa-num ms-auto font-mono text-xs text-slate-400">
+            {j.evalBefore} → {j.evalAfter}
+          </span>
+        )}
+      </div>
+      {gameSan && gameSan !== mv.san && (
+        <p className="mt-1 text-[11px] text-slate-500">
+          {s.gameMove.split('{san}')[0]}
+          <span className="font-mono" dir="ltr">
+            {gameSan}
+          </span>
+        </p>
+      )}
+      {pending && <p className="mt-2 animate-pulse text-xs text-slate-400">{s.judging}</p>}
+      {j && (
+        <>
+          <p className="mt-1.5 text-xs leading-5 text-slate-400">{g.hint(j.grade)}</p>
+          {j.mate && (
+            <div className={`mt-2 rounded-lg px-3 py-2 text-sm font-bold ring-1 ${j.mate.by === mv.color ? 'bg-emerald-500/15 text-emerald-200 ring-emerald-400/30' : 'bg-rose-500/15 text-rose-200 ring-rose-400/30'}`}>
+              ♚ {j.mate.in === 0 ? s.mateNow : fmt(s.mateFor, { n: j.mate.in, side: side(j.mate.by) })}
+            </div>
+          )}
+          {!j.isBest && j.bestSan && (
+            <div className="mt-2 text-xs font-bold text-emerald-300">
+              {s.bestWas}{' '}
+              <span className="font-mono" dir="ltr">
+                {j.bestSan}
+              </span>
+            </div>
+          )}
+          {j.replyLineSan?.length > 0 && (
+            <div className="mt-2 rounded-xl bg-rose-500/10 p-2.5 ring-1 ring-rose-400/20">
+              <div className="text-xs font-bold text-rose-200">{s.stockfishAnswer}</div>
+              <div className="mt-0.5 font-mono text-[11px] leading-5 text-rose-100/80" dir="ltr">
+                {j.replyLineSan.join(' ')}
+              </div>
+            </div>
+          )}
+          {notes.length > 0 && <InsightNotes notes={notes} t={t} rs={rs} />}
+          <PreviewButtons
+            items={[
+              j.replyLineSan?.length ? ['answer', s.previewAnswer, mv.after, j.replyLineSan] : null,
+              !j.isBest && j.bestLineSan?.length ? ['better', s.previewBetter, mv.before, j.bestLineSan] : null,
+            ]}
+            show={show}
+            setShow={setShow}
+            orientation={orientation}
+            t={t}
+          />
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {j.replyLineSan?.length > 0 && (
+              <button onClick={onReply} className="btn-ghost px-3 py-1.5 text-xs">
+                🤖 {s.playReply}
+              </button>
+            )}
+            {user ? (
+              <button onClick={onExplain} disabled={expl?.streaming} className="btn-ghost px-3 py-1.5 text-xs">
+                🎓 {s.explainTry}
+              </button>
+            ) : (
+              <span className="text-[11px] text-slate-500">{s.signInToExplain}</span>
+            )}
+          </div>
+          {(expl?.text || expl?.streaming) && (
+            <p dir={dirOf(expl.text)} className="ai-text mt-3 whitespace-pre-wrap rounded-xl bg-indigo-500/10 p-3 text-[14px] leading-7 text-slate-100 ring-1 ring-indigo-400/20">
+              <BidiContent text={expl.text} />
+              {expl.streaming && <span className="ms-0.5 inline-block h-4 w-1.5 animate-blink rounded-sm bg-indigo-300" />}
+            </p>
+          )}
+        </>
+      )}
+      <button onClick={onBack} className="mt-3 w-full rounded-lg py-1.5 text-xs font-semibold text-slate-400 ring-1 ring-white/10 hover:bg-white/5">
+        ↩ {s.backToGame}
+      </button>
     </section>
   );
 }

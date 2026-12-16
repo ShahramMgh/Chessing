@@ -3,10 +3,43 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { analyzeGame } from '../analysis/gameAnalysis.js';
+import { levelParams } from '../analysis/engineLevels.js';
 
-// Famous games deserve a deeper look than the quick post-game pass: shallow
-// searches misjudge long combinations (e.g. Morphy's 15.Bxd7+ in the Opera Game).
-const CLASSIC_DEPTH = { fast: 14, deep: 16 };
+// Finished move-by-move analyses are kept in this browser, per game and engine
+// level, so a deep analysis runs once.
+const CACHE_PREFIX = 'cm_classic_an:';
+const CACHE_INDEX = 'cm_classic_an_index';
+const CACHE_MAX = 15;
+const BASE = new Set(['brilliant', 'good', 'inaccuracy', 'mistake', 'blunder']);
+
+export function loadCachedClassic(id, level) {
+  try {
+    const v = JSON.parse(localStorage.getItem(`${CACHE_PREFIX}${id}:${level}`) || 'null');
+    return v && v.version === 3 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedClassic(id, level, data) {
+  const key = `${CACHE_PREFIX}${id}:${level}`;
+  try {
+    const index = JSON.parse(localStorage.getItem(CACHE_INDEX) || '[]').filter((k) => k !== key);
+    index.push(key);
+    while (index.length > CACHE_MAX) localStorage.removeItem(index.shift());
+    localStorage.setItem(key, JSON.stringify(data));
+    localStorage.setItem(CACHE_INDEX, JSON.stringify(index));
+  } catch {
+    /* storage full: the analysis simply is not kept */
+  }
+}
+
+/** What the server accepts for the professor's explanation (base qualities only). */
+export function forServer(a) {
+  if (!a) return null;
+  const { curve, qualities, evals, keyMoments, accuracy, opening } = a;
+  return { curve, qualities, evals, keyMoments, accuracy, opening };
+}
 
 let listPromise = null;
 
@@ -51,24 +84,49 @@ function compactEval(t) {
  * Run Stockfish over a famous game and keep what the page and the server need:
  * eval curve, per-move quality, the key moments and both sides' accuracy.
  */
-export async function analyseClassic(sanMoves, depth, onProgress, isCancelled) {
-  const a = await analyzeGame(sanMoves, null, { depth: CLASSIC_DEPTH[depth] || CLASSIC_DEPTH.fast, onProgress, isCancelled });
+export async function analyseClassic(gameId, sanMoves, level, onProgress, isCancelled) {
+  const a = await analyzeGame(sanMoves, null, { ...levelParams(level), onProgress, isCancelled });
   if (!a) return null;
   const errors = a.moves
     .filter((m) => ['inaccuracy', 'mistake', 'blunder'].includes(m.quality))
     .sort((x, y) => y.winLoss - x.winLoss)
     .slice(0, 6);
-  const brilliant = a.moves.filter((m) => m.quality === 'brilliant').slice(0, 2);
-  const keyMoments = [...new Map([...errors, ...brilliant].map((m) => [m.ply, m])).values()]
+  const shining = a.moves.filter((m) => m.grade === 'brilliant' || m.grade === 'great').slice(0, 3);
+  const keyMoments = [...new Map([...errors, ...shining].map((m) => [m.ply, m])).values()]
     .sort((x, y) => x.ply - y.ply)
     .slice(0, 8)
-    .map((m) => ({ ply: m.ply, quality: m.quality, bestSan: m.bestSan, bestLineSan: m.bestLineSan }));
-  return {
+    .map((m) => ({ ply: m.ply, quality: BASE.has(m.quality) ? m.quality : 'good', grade: m.grade, bestSan: m.bestSan, bestLineSan: m.bestLineSan }));
+  const result = {
+    version: 3,
+    level,
+    engine: a.engine,
     curve: a.whiteCurve,
     qualities: a.moves.map((m) => m.quality),
     evals: ['', ...a.moves.map((m) => compactEval(m.evalAfter))],
     keyMoments,
-    accuracy: { w: a.statsBySide.w.accuracy, b: a.statsBySide.b.accuracy },
+    accuracy: { w: a.accuracy.w, b: a.accuracy.b },
     opening: a.opening?.name || null,
+    grades: { w: a.statsBySide.w.grades, b: a.statsBySide.b.grades },
+    // Every move, for the move-by-move card and the board visuals.
+    moves: a.moves.map((m) => ({
+      ply: m.ply,
+      color: m.color,
+      san: m.san,
+      from: m.from,
+      to: m.to,
+      quality: m.quality,
+      grade: m.grade,
+      isBest: m.isBest,
+      accuracy: m.accuracy,
+      winLoss: Math.round(m.winLoss * 10) / 10,
+      evalBefore: m.evalBefore,
+      evalAfter: m.evalAfter,
+      bestUci: m.bestUci,
+      bestSan: m.bestSan,
+      bestLineSan: m.bestLineSan,
+      replyLineSan: m.replyLineSan,
+    })),
   };
+  if (gameId) saveCachedClassic(gameId, level, result);
+  return result;
 }

@@ -11,6 +11,9 @@
  */
 export function parseInfoLine(line) {
   if (!line.startsWith('info') || !line.includes(' pv ')) return null;
+  // Mid-search "lowerbound"/"upperbound" scores are not real evaluations: a
+  // time cap that stops right after one would report a wrong score.
+  if (/ (lower|upper)bound /.test(line)) return null;
   const tokens = line.split(/\s+/);
 
   const out = {

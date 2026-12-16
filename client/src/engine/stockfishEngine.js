@@ -108,11 +108,14 @@ export class StockfishEngine {
   /**
    * Analyse a position at full strength.
    * @param {string} fen
-   * @param {{multipv?:number, depth?:number, movetime?:number}} [opts]
+   * depth and movetime together: stop at the depth, or at the time cap if it
+   * comes first. keepHash: keep what the engine learned from the previous
+   * position (a whole game analysed in a row gets faster and sharper).
+   * @param {{multipv?:number, depth?:number, movetime?:number, keepHash?:boolean}} [opts]
    * @returns {Promise<{bestmove:string|null, depth:number, lines:Array}>}
    */
   analyze(fen, opts = {}) {
-    const { multipv = 1, depth = 15, movetime = null } = opts;
+    const { multipv = 1, depth = 15, movetime = null, keepHash = false } = opts;
     return this._enqueue((resolve) => {
       const linesByPv = new Map();
       let maxDepth = 0;
@@ -144,9 +147,10 @@ export class StockfishEngine {
       this._send('setoption name Skill Level value 20');
       this._send('setoption name UCI_LimitStrength value false');
       this._send(`setoption name MultiPV value ${Math.max(1, multipv)}`);
-      this._send('ucinewgame');
+      if (!keepHash) this._send('ucinewgame');
       this._send(`position fen ${fen}`);
-      if (movetime) this._send(`go movetime ${movetime}`);
+      if (movetime && opts.depth) this._send(`go depth ${depth} movetime ${movetime}`);
+      else if (movetime) this._send(`go movetime ${movetime}`);
       else this._send(`go depth ${depth}`);
     });
   }

@@ -195,7 +195,8 @@ html[data-texture='paper'] .panel { backdrop-filter: none; }
    takes its direction from its own first strong letter, so Persian reads right to
    left with English moves (Be2, Nf3) in place, whatever the interface language. */
 .ai-text {
-  unicode-bidi: plaintext;
+  /* Direction is set by AiText (dirOf): not plaintext, which would follow the
+     first letter and turn a Persian sentence starting with "Nb8" left-to-right. */
   text-align: start;
 }
 

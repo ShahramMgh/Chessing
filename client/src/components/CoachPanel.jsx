@@ -6,6 +6,7 @@ import AskCoach from './AskCoach.jsx';
 import { useAuthStore } from '../store/authStore.js';
 import { DepthSwitch } from './SettingsMenu.jsx';
 import LinePreview from './LinePreview.jsx';
+import { BidiContent, dirOf } from './ui/AiText.jsx';
 
 // Master Kian's notebook: every comment of the game, in order. Stockfish makes
 // the judgments (move quality, best moves, book checks); the notes explain them.
@@ -119,8 +120,8 @@ function Note({ note, t, canShow, shown, onToggleArrows, orientation }) {
   }
   if (note.kind === 'question') {
     return (
-      <div dir="auto" className="ai-text ms-8 self-end rounded-xl rounded-ee-sm bg-indigo-500/20 px-3 py-2 text-sm text-indigo-50">
-        {note.text}
+      <div dir={dirOf(note.text)} className="ai-text ms-8 self-end rounded-xl rounded-ee-sm bg-indigo-500/20 px-3 py-2 text-sm text-indigo-50">
+        <BidiContent text={note.text} />
       </div>
     );
   }
@@ -144,11 +145,11 @@ function Note({ note, t, canShow, shown, onToggleArrows, orientation }) {
       ) : (
         (note.text || note.streaming) && (
           <p
-            dir="auto" className={`mt-1 ai-text whitespace-pre-wrap text-[14px] leading-7 ${
+            dir={dirOf(note.text)} className={`mt-1 ai-text whitespace-pre-wrap text-[14px] leading-7 ${
               note.preview ? 'italic text-slate-400' : 'text-slate-100'
             }`}
           >
-            {note.text}
+            <BidiContent text={note.text} />
             {note.streaming && (
               <span className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-blink rounded-sm bg-indigo-300" />
             )}

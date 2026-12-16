@@ -1,6 +1,7 @@
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
 import { getCourse } from '../analysis/openings.js';
+import { BidiContent, dirOf } from './ui/AiText.jsx';
 
 // The learner's record with the professor: games played, openings studied (and
 // how far into each book line they got), and the homework from the last review.
@@ -52,7 +53,7 @@ export default function ProgressPanel() {
       {progress.homework?.text && (
         <div className="rounded-xl bg-indigo-500/10 p-2.5 ring-1 ring-indigo-400/20">
           <div className="mb-1 text-[11px] font-bold text-indigo-200">📝 {t.homework}</div>
-          <p dir="auto" className="ai-text text-xs leading-5 text-slate-300">{progress.homework.text}</p>
+          <p dir={dirOf(progress.homework.text)} className="ai-text text-xs leading-5 text-slate-300"><BidiContent text={progress.homework.text} /></p>
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@ import { useI18n } from '../lib/useI18n.js';
 import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/gameStore.js';
 import { useAuthStore } from '../store/authStore.js';
+import { BidiContent, dirOf } from '../components/ui/AiText.jsx';
 
 // Openings: #/openings (index), #/openings/<id> (study), #/openings/<id>/drill.
 export default function Openings({ id, mode }) {
@@ -351,8 +352,8 @@ function Study({ course, content, lines, s, lang }) {
       {/* Teaching + actions */}
       <div className="flex flex-col gap-4">
         <div className="panel p-5">
-          <p className="text-[15px] leading-7 text-slate-200" dir="auto">
-            {t.summary}
+          <p className="text-[15px] leading-7 text-slate-200" dir={dirOf(t.summary)}>
+            <BidiContent text={t.summary} />
           </p>
         </div>
 
@@ -385,7 +386,11 @@ function Study({ course, content, lines, s, lang }) {
               </div>
             )}
             {tab === 'plans' && <Bullets items={t.plans} numbered />}
-            {tab === 'structure' && <p className="text-sm leading-7 text-slate-300">{t.structure}</p>}
+            {tab === 'structure' && (
+              <p className="text-sm leading-7 text-slate-300" dir={dirOf(t.structure)}>
+                <BidiContent text={t.structure} />
+              </p>
+            )}
             {tab === 'traps' && (
               <div className="flex flex-col gap-3">
                 {content.traps.map((tr, i) => (
@@ -407,7 +412,9 @@ function Study({ course, content, lines, s, lang }) {
 
         <div className="panel border-s-4 border-rose-400/70 p-4" dir="auto">
           <div className="text-xs font-extrabold uppercase tracking-wider text-rose-300">{s.commonMistake}</div>
-          <p className="mt-1 text-sm leading-6 text-slate-300">{t.mistake}</p>
+          <p className="mt-1 text-sm leading-6 text-slate-300" dir={dirOf(t.mistake)}>
+            <BidiContent text={t.mistake} />
+          </p>
         </div>
       </div>
     </div>
@@ -422,7 +429,9 @@ function Bullets({ items, numbered }) {
           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-[11px] font-bold text-indigo-300">
             {numbered ? i + 1 : '•'}
           </span>
-          <span>{it}</span>
+          <span dir={dirOf(it)} style={{ textAlign: 'start' }}>
+            <BidiContent text={it} />
+          </span>
         </li>
       ))}
     </ul>
