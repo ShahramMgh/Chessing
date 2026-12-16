@@ -91,7 +91,8 @@ app.post('/api/coach', requireJson, async (req, res) => {
   }
 
   const depth = body.depth === 'deep' ? 'deep' : 'fast';
-  const band = levelBand(req.user?.rating ?? body.rating);
+  // Shared, permanently cached explanations (puzzles) are written for club level.
+  const band = body.mode === 'puzzle' ? 'club' : levelBand(req.user?.rating ?? body.rating);
   const system = getSystemPrompt(body.mode, { band, depth });
   const userMessage = buildUserMessage({ ...body, depth });
 

@@ -336,8 +336,9 @@ Key moments (largest Stockfish losses):\n${moments || '(no significant errors)'}
 }
 
 /**
- * A cache key for requests whose answer can be reused, or null. Opening-lesson
- * steps and analysis-board explanations repeat; live comments do not.
+ * A cache key for requests whose answer can be reused, or null. Puzzle and
+ * analysis-board explanations repeat; live comments do not. (Opening lessons use
+ * hand-written notes on the client; the 'opening' key is kept for older clients.)
  */
 export function cacheKeyFor(body, system, userMessage) {
   if (body.mode === 'opening') {
@@ -347,6 +348,10 @@ export function cacheKeyFor(body, system, userMessage) {
   }
   if (body.mode === 'analysis') return `analysis|${system}|${userMessage}`;
   if (body.mode === 'classic') return body.game?.id ? `classic|${body.game.id}|${body.language}|${body.depth}` : null;
-  if (body.mode === 'puzzle') return puzzleForPrompt(body.puzzle?.id) ? `puzzle|${body.puzzle.id}|${body.language}|${system}` : null;
+  // A puzzle never changes: explain it once per language and depth, then keep it
+  // (not keyed on the learner's level or the prompt text, so edits don't re-buy it).
+  if (body.mode === 'puzzle') {
+    return puzzleForPrompt(body.puzzle?.id) ? `puzzle|${body.puzzle.id}|${body.language}|${body.depth === 'deep' ? 'deep' : 'fast'}` : null;
+  }
   return null;
 }

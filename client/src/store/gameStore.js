@@ -6,6 +6,8 @@ import { classifyMove, scoreToCp } from '../analysis/moveQuality.js';
 import { extractFeatures } from '../analysis/positionFeatures.js';
 import { evaluateTrigger, DEFAULT_TRIGGER_CONFIG } from '../analysis/coachTrigger.js';
 import { getCourse, bookState, detectOpening } from '../analysis/openings.js';
+import { loadLessonNotes } from '../openings/notes/index.js';
+import { loadContent } from '../openings/content/index.js';
 import { sideToMove, toWhiteScore, pvToSan, pvToArrows, nullMoveFen } from '../lib/chessUtils.js';
 import { formatEval, getDict } from '../lib/i18n.js';
 import { streamCoach } from '../api/coach.js';
@@ -618,18 +620,11 @@ export const useGameStore = create((set, get) => ({
         lessonHandled = true;
         const mv = sanToMove(fen, bs.nextSan);
         set({ bookArrow: mv });
-        if (s.mode !== 'silent') get()._lessonNote(fen, bs, features);
+        if (s.mode !== 'silent') get()._lessonNote(fen, bs);
       } else if (bs.status === 'done' && !lessonDoneAnnounced) {
         lessonHandled = true;
         lessonDoneAnnounced = true;
-        const course = getCourse(s.activeLesson);
-        if (s.mode !== 'silent') {
-          get().requestCoach({
-            reason: `the learner has completed the book line of the ${course.name}; explain the typical middlegame plan that follows from this opening`,
-            kind: 'opening',
-            title: `🎓 ${getDict(s.lang).lessonComplete}`,
-          });
-        }
+        if (s.mode !== 'silent') get()._lessonDoneNote();
         lastCoachedPly = ply;
       }
     }
@@ -865,49 +860,41 @@ export const useGameStore = create((set, get) => ({
     });
   },
 
-  // Opening lesson: explain the next book move before the learner plays it.
-  _lessonNote(fen, bs, features) {
+  // Opening lesson: the hand-written note for the next book move, shown before
+  // the learner plays it (fixed teaching content: no AI call, works for guests).
+  async _lessonNote(fen, bs) {
+    const id = get().activeLesson;
+    const ply = game.history().length;
+    const myGame = gameId;
+    const notes = await loadLessonNotes(id);
+    const s = get();
+    if (myGame !== gameId || s.activeLesson !== id || game.fen() !== fen) return;
+    const n = notes[ply];
+    if (!n || n.san !== bs.nextSan) return; // no note: the gold arrow still shows the move
+    get()._fixedNote({ kind: 'opening', title: bs.nextSan, text: n[s.lang] || n.en });
+  },
+
+  // End of the book line: the course's written ideas and plan for the learner's side.
+  async _lessonDoneNote() {
     const s = get();
     const course = getCourse(s.activeLesson);
-    const historySnapshot = game.history();
-    const playerMovesSoFar = historySnapshot.filter((_, i) => (i % 2 === 0 ? 'w' : 'b') === s.playerColor).length;
-    const step = bs.index + 1;
+    const myGame = gameId;
+    const content = await loadContent(s.activeLesson);
+    if (myGame !== gameId || !course) return;
+    const lang = get().lang;
+    const tx = content?.text?.[lang] || content?.text?.en;
+    const side = course.side;
+    const parts = [...(tx?.ideas?.[side] || [])];
+    const plan = tx?.plans?.[side === 'w' ? 0 : 1];
+    if (plan) parts.push(plan);
+    if (!parts.length) return;
+    get()._fixedNote({ kind: 'opening', title: `🎓 ${getDict(lang).lessonComplete}`, text: parts.join('\n') });
+  },
 
-    get()._streamNote({
-      kind: 'opening',
-      title: `${bs.nextSan}`,
-      build: async () => {
-        // Stockfish checks the book move: eval now, eval after the book move,
-        // and its own top choice — the LLM must stay consistent with these.
-        const now = await analyzeWhite(fen, { depth: COACH_DEPTH[get().depth], multipv: 1 });
-        let evalAfterBook = 'n/a';
-        try {
-          const c = new Chess(fen);
-          c.move(bs.nextSan);
-          const afterBook = await analyzeWhite(c.fen(), { depth: EVAL_DEPTH, multipv: 1 });
-          evalAfterBook = formatEval(afterBook.white);
-        } catch {
-          /* ignore */
-        }
-        return {
-          mode: 'opening',
-          playerColor: s.playerColor === 'w' ? 'white' : 'black',
-          course: { name: course.name, eco: course.eco, idea: course.idea },
-          history: historySnapshot,
-          nextSan: bs.nextSan,
-          step,
-          total: bs.total,
-          isFirst: playerMovesSoFar === 0,
-          features,
-          stockfish: {
-            evalNow: formatEval(now.white),
-            evalAfterBook,
-            bestSan: pvToSan(fen, now.top.pv || [], 1)[0] || null,
-            bestEval: formatEval(now.white),
-          },
-        };
-      },
-    });
+  // A note whose text is written in advance (no AI): appears at once.
+  _fixedNote({ kind, title, text }) {
+    set((st) => ({ notes: [...st.notes, { id: ++noteSeq, kind, title, quality: null, text, streaming: false, preview: false, error: null }] }));
+    if (get().voiceOn) speak(text, get().lang);
   },
 
   // A plan at a key moment, or an answer to the learner's question.

@@ -921,25 +921,25 @@
  ],
  "minorendgame": [
   {
-   "id": "ITtyg",
-   "fen": "8/p5b1/1p1k2p1/1P1p4/P2p1PPB/3P2K1/8/8 b - - 12 39",
-   "moves": "d6c5 h4e7",
-   "rating": 583,
-   "themes": "bishopEndgame endgame master mate mateIn1 oneMove"
+   "id": "3LsXK",
+   "fen": "6k1/5pp1/4p2p/2bpN3/5PP1/3K1P1P/8/8 b - - 1 37",
+   "moves": "g8f8 e5d7 f8e7 d7c5",
+   "rating": 592,
+   "themes": "advantage endgame fork short"
   },
   {
-   "id": "96rn0",
-   "fen": "8/8/p1pB4/P2pp2p/1Pbk1P1P/8/3K4/8 b - - 0 50",
-   "moves": "e5e4 d6e5",
-   "rating": 875,
-   "themes": "bishopEndgame endgame mate mateIn1 oneMove"
+   "id": "zFp3Q",
+   "fen": "4k3/7p/3P2p1/8/1p6/1Pn1P1BP/6P1/4K3 w - - 1 41",
+   "moves": "e1d2 c3e4 d2d3 e4g3",
+   "rating": 882,
+   "themes": "advantage endgame fork short"
   },
   {
-   "id": "zgLzo",
-   "fen": "8/6pp/4k3/1p2bp2/p1bBB3/P3KP1P/1P4P1/8 w - - 0 35",
-   "moves": "e4d3 f5f4 e3d2 e5d4",
-   "rating": 1296,
-   "themes": "bishopEndgame crushing deflection endgame short"
+   "id": "xhlRR",
+   "fen": "8/8/6pp/1p6/2k1PP2/5KP1/3b3P/2N5 w - - 3 48",
+   "moves": "c1e2 b5b4 e4e5 b4b3",
+   "rating": 1283,
+   "themes": "crushing endgame master quietMove short"
   }
  ],
  "queenendgame": [
