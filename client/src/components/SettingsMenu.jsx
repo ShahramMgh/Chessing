@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import { useAuthStore } from '../store/authStore.js';
 import { useI18n } from '../lib/useI18n.js';
-import { speechSupported } from '../lib/speech.js';
 import Toggle from './ui/Toggle.jsx';
 import { navigate } from '../lib/router.js';
 
@@ -68,7 +67,6 @@ export default function SettingsMenu() {
           <div className="mt-4 flex flex-col gap-3 border-t border-white/5 pt-4">
             <Toggle label={t.moveFeedback} hint={t.moveFeedbackHint} on={s.moveFeedback} onChange={s.setMoveFeedback} />
             <Toggle label={t.sound} on={s.soundOn} onChange={s.setSoundOn} />
-            {speechSupported() && <Toggle label={t.voice} on={s.voiceOn} onChange={s.setVoiceOn} />}
           </div>
           <button
             onClick={() => {

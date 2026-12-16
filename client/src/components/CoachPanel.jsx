@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
 import { QUALITY } from '../lib/i18n.js';
-import { speechSupported } from '../lib/speech.js';
 import AskCoach from './AskCoach.jsx';
 import { useAuthStore } from '../store/authStore.js';
 import { DepthSwitch } from './SettingsMenu.jsx';
@@ -15,7 +14,6 @@ export default function CoachPanel() {
   const streaming = useGameStore((s) => s.coach.streaming);
   const mode = useGameStore((s) => s.mode);
   const started = useGameStore((s) => s.started);
-  const readNote = useGameStore((s) => s.readNote);
   const fen = useGameStore((s) => s.fen);
   const arrowsNote = useGameStore((s) => s.coach.arrowsNote);
   const toggleNoteArrows = useGameStore((s) => s.toggleNoteArrows);
@@ -80,7 +78,6 @@ export default function CoachPanel() {
             key={n.id}
             note={n}
             t={t}
-            onRead={readNote}
             canShow={!!n.arrows?.length && !n.streaming && n.fen === fen}
             shown={arrowsNote === n.id}
             onToggleArrows={() => toggleNoteArrows(n.id)}
@@ -108,7 +105,7 @@ const KIND_STYLE = {
   signin: 'border-indigo-400/70',
 };
 
-function Note({ note, t, onRead, canShow, shown, onToggleArrows, orientation }) {
+function Note({ note, t, canShow, shown, onToggleArrows, orientation }) {
   const [preview, setPreview] = useState(false);
   if (note.kind === 'signin') {
     return (
@@ -140,15 +137,6 @@ function Note({ note, t, onRead, canShow, shown, onToggleArrows, orientation }) 
           <span className="rounded-md px-1.5 py-0.5 text-[10px]" style={{ background: `${q.color}26`, color: q.color }}>
             {q.emoji} {t.moveQuality[note.quality]}
           </span>
-        )}
-        {speechSupported() && note.text && !note.streaming && note.kind !== 'info' && (
-          <button
-            onClick={() => onRead(note.id)}
-            title={t.listen}
-            className="ms-auto rounded px-1 text-sm opacity-50 transition hover:opacity-100"
-          >
-            🔊
-          </button>
         )}
       </div>
       {note.error ? (

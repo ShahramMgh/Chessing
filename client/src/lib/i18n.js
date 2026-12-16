@@ -74,8 +74,6 @@ export const DICT = {
     hidePreview: 'Hide preview',
     previewControls: { start: 'Start', back: 'Back', play: 'Play', pause: 'Pause', forward: 'Forward' },
     sound: 'Sound',
-    voice: 'Coach voice',
-    listen: 'Read aloud',
     pieces: { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' },
     threat: {
       capture: 'Careful — I can win your {piece}!',
@@ -346,8 +344,6 @@ export const DICT = {
     hidePreview: "Masquer l'aperçu",
     previewControls: { start: 'Début', back: 'Reculer', play: 'Lire', pause: 'Pause', forward: 'Avancer' },
     sound: 'Son',
-    voice: 'Voix du coach',
-    listen: 'Lire à voix haute',
     pieces: { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' },
     threat: {
       capture: 'Attention — je peux gagner ton {piece} !',
@@ -619,8 +615,6 @@ export const DICT = {
     hidePreview: 'پنهان کردن پیش‌نمایش',
     previewControls: { start: 'شروع', back: 'عقب', play: 'پخش', pause: 'توقف', forward: 'جلو' },
     sound: 'صدا',
-    voice: 'صدای مربی',
-    listen: 'خواندن',
     pieces: { p: 'پیاده', n: 'اسب', b: 'فیل', r: 'رخ', q: 'وزیر', k: 'شاه' },
     threat: {
       capture: 'مواظب باش — می‌توانم {piece} تو را بگیرم!',

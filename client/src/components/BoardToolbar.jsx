@@ -1,9 +1,8 @@
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
-import { speechSupported } from '../lib/speech.js';
 
 // A compact action bar under the board: take back a move, ask for a hint or
-// for the opponent's threats (both on demand only), and toggle sounds / voice.
+// for the opponent's threats (both on demand only), and toggle move sounds.
 export default function BoardToolbar() {
   const status = useGameStore((s) => s.status);
   const thinking = useGameStore((s) => s.thinking);
@@ -12,14 +11,12 @@ export default function BoardToolbar() {
   const fen = useGameStore((s) => s.fen);
   const historyLen = useGameStore((s) => s.history.length);
   const soundOn = useGameStore((s) => s.soundOn);
-  const voiceOn = useGameStore((s) => s.voiceOn);
   const takeback = useGameStore((s) => s.takeback);
   const hint = useGameStore((s) => s.hint);
   const showThreats = useGameStore((s) => s.showThreats);
   const threatOn = useGameStore((s) => !!s.threat && !s.threat.none);
   const hintOn = useGameStore((s) => !!s.hintArrow);
   const setSoundOn = useGameStore((s) => s.setSoundOn);
-  const setVoiceOn = useGameStore((s) => s.setVoiceOn);
   const { t } = useI18n();
 
   const yourTurn = status === 'playing' && !thinking && fen.split(' ')[1] === playerColor;
@@ -35,15 +32,6 @@ export default function BoardToolbar() {
       <Btn onClick={showThreats} disabled={!yourTurn || !engineReady} icon="⚠️" label={t.threats} title={t.threatsHint} tone="danger" on={threatOn} />
       <span className="mx-0.5 h-5 w-px bg-white/10" />
       <Btn on={soundOn} onClick={() => setSoundOn(!soundOn)} icon={soundOn ? '🔊' : '🔇'} label={t.sound} tone="toggle" />
-      {speechSupported() && (
-        <Btn
-          on={voiceOn}
-          onClick={() => setVoiceOn(!voiceOn)}
-          icon={voiceOn ? '🗣️' : '🔈'}
-          label={t.voice}
-          tone="toggle"
-        />
-      )}
     </div>
   );
 }

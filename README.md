@@ -47,8 +47,7 @@ the code and comments are in English.
   pause before it replies, plus an adaptive difficulty suggestion.
 - **Nice to play** — click-to-move *and* drag, legal-move hint dots, take back a move, a
   best-move **hint arrow**, and captured-piece trays showing each side's losses + material lead.
-- **Sounds & coach voice** — synthesized move/capture/check sounds (Web Audio) and an optional
-  spoken coach voice (Web Speech API, all three languages). Toggleable in the board toolbar.
+- **Sounds** — synthesized move/capture/check sounds (Web Audio), toggleable in the board toolbar.
 - **Session summary** with an accuracy ring, a move-quality breakdown, and an encouraging takeaway.
 - **Trilingual UI** via a header toggle; the coach also replies in the selected language, and the
   choice is remembered across sessions.
@@ -226,10 +225,10 @@ curl http://localhost:3001/api/health
    (0–20)**, then press **New game**.
 2. **Click-to-move or drag** a piece — legal targets are shown as dots. Every move gets an
    instant quality badge and updates the eval bar.
-3. In **Coached** mode, Master Kian gives a short plan at strategic turning points (with plan
-   arrows) and warns you with a **red arrow + banner** when the opponent has a real threat.
-4. Use the board toolbar to **take back** a move, get a **hint** arrow, or toggle **sound** and
-   the **coach voice**. Type in the coach box any time to **ask** a question.
+3. In **Coached** mode, Master Kian gives a short plan at strategic turning points; its arrows
+   and a preview board of the idea are shown when you ask for them.
+4. Use the board toolbar to **take back** a move, get a **hint** arrow, see the opponent's
+   **threats**, or toggle **sound**. Type in the coach box any time to **ask** a question.
 5. At game end you get a **session summary** and, if warranted, a difficulty suggestion.
 
 ### Interaction modes

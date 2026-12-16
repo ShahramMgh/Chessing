@@ -12,7 +12,6 @@ import { sideToMove, toWhiteScore, pvToSan, pvToArrows, nullMoveFen } from '../l
 import { formatEval, getDict } from '../lib/i18n.js';
 import { streamCoach } from '../api/coach.js';
 import { sfx } from '../lib/sound.js';
-import { speak, stopSpeaking } from '../lib/speech.js';
 import {
   loadProgress,
   updateProgress,
@@ -36,7 +35,6 @@ import { recordBotResult } from '../bots/botRecord.js';
 const ls = (k, d) => (typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null) ?? d;
 const savedLang = ls('cm_lang', 'en');
 const savedSound = ls('cm_sound', 'on') !== 'off';
-const savedVoice = ls('cm_voice', 'off') === 'on';
 const savedFeedback = ls('cm_move_feedback', 'on') !== 'off';
 const savedDepth = ls('cm_depth', 'fast') === 'deep' ? 'deep' : 'fast';
 const savedRating = Number(ls('cm_rating', '1200')) || 1200;
@@ -119,7 +117,6 @@ export const useGameStore = create((set, get) => ({
   skill: 5,
   lang: savedLang, // 'en' | 'fr' | 'fa'
   soundOn: savedSound,
-  voiceOn: savedVoice,
   moveFeedback: savedFeedback, // professor comments on your moves
   depth: savedDepth, // 'fast' (essentials, fewer AI calls) | 'deep' (every move, concrete lines)
   declaredRating: savedRating, // your level when not signed in (signed in: your Elo)
@@ -193,7 +190,6 @@ export const useGameStore = create((set, get) => ({
     leftBookAnnounced = false;
     abortAllCoach('reset');
     if (reviewAbort) reviewAbort.abort('reset');
-    stopSpeaking();
 
     let progress = get().progress;
     if (course) {
@@ -283,16 +279,6 @@ export const useGameStore = create((set, get) => ({
     set({ soundOn: on });
   },
 
-  setVoiceOn(on) {
-    try {
-      localStorage.setItem('cm_voice', on ? 'on' : 'off');
-    } catch {
-      /* ignore */
-    }
-    if (!on) stopSpeaking();
-    set({ voiceOn: on });
-  },
-
   setMoveFeedback(on) {
     try {
       localStorage.setItem('cm_move_feedback', on ? 'on' : 'off');
@@ -353,7 +339,6 @@ export const useGameStore = create((set, get) => ({
     const verbose = game.history({ verbose: true });
     const last = verbose.length ? verbose[verbose.length - 1] : null;
     abortAllCoach('superseded');
-    stopSpeaking();
     // Taking back a deviation puts the lesson back on the book line.
     if (s.activeLesson) {
       const bs = bookState(s.activeLesson, game.history());
@@ -799,7 +784,6 @@ export const useGameStore = create((set, get) => ({
       );
       patch(() => ({ streaming: false, preview: false }));
       const finalText = get().notes.find((n) => n.id === id)?.text;
-      if (get().voiceOn && finalText) speak(finalText, get().lang);
     } catch (err) {
       const reason = controller.signal.reason;
       if (reason !== 'reset' && reason !== 'superseded' && err?.message !== 'aborted') {
@@ -894,7 +878,6 @@ export const useGameStore = create((set, get) => ({
   // A note whose text is written in advance (no AI): appears at once.
   _fixedNote({ kind, title, text }) {
     set((st) => ({ notes: [...st.notes, { id: ++noteSeq, kind, title, quality: null, text, streaming: false, preview: false, error: null }] }));
-    if (get().voiceOn) speak(text, get().lang);
   },
 
   // A plan at a key moment, or an answer to the learner's question.
@@ -950,12 +933,6 @@ export const useGameStore = create((set, get) => ({
     const q = (question || '').trim();
     if (!q) return;
     get().requestCoach({ reason: 'the learner asked a question', userQuestion: q });
-  },
-
-  // Read a note aloud on demand (speaker button).
-  readNote(id) {
-    const note = get().notes.find((n) => n.id === id);
-    if (note?.text) speak(note.text, get().lang);
   },
 
   // ---------------------------------------------------------------------
