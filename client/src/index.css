@@ -206,3 +206,16 @@ html[data-texture='paper'] .panel { backdrop-filter: none; }
 @keyframes ann-pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
 .ann-pop { transform-box: fill-box; transform-origin: center; animation: ann-pop 0.35s ease-out both; }
 html[data-motion='off'] .ann-pulse, html[data-motion='off'] .ann-pop { animation: none; }
+
+/* Move feedback on the piece itself: a soft outline in the grade's colour that
+   hugs the piece's shape (set by ChessBoardView, colour in --fx). */
+.piece-fx {
+  filter: drop-shadow(0 0 1.2px var(--fx)) drop-shadow(0 0 1.2px var(--fx)) drop-shadow(0 0 7px color-mix(in srgb, var(--fx) 55%, transparent));
+  transition: filter 0.25s ease;
+}
+@keyframes piece-fx-breathe {
+  0%, 100% { filter: drop-shadow(0 0 1.2px var(--fx)) drop-shadow(0 0 1.2px var(--fx)) drop-shadow(0 0 5px color-mix(in srgb, var(--fx) 40%, transparent)); }
+  50% { filter: drop-shadow(0 0 1.6px var(--fx)) drop-shadow(0 0 1.6px var(--fx)) drop-shadow(0 0 11px color-mix(in srgb, var(--fx) 75%, transparent)); }
+}
+.piece-fx-pulse { animation: piece-fx-breathe 2.2s ease-in-out infinite; }
+html[data-motion='off'] .piece-fx-pulse { animation: none; }

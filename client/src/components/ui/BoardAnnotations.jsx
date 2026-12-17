@@ -121,8 +121,8 @@ export default function BoardAnnotations({ annotations, orientation = 'white' })
         const y = p.row * S + 16;
         return (
           <g key={`b${i}`} className="ann-pop">
-            <circle cx={x} cy={y} r="19" fill={b.color} stroke="#fff" strokeWidth="3" />
-            <text x={x} y={y + 7} textAnchor="middle" fontSize={b.text.length > 1 ? 17 : 21} fontWeight="900" fill="#fff" fontFamily="system-ui, sans-serif">
+            <circle cx={x} cy={y} r="19" fill={b.color} stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" />
+            <text x={x} y={y + 7} textAnchor="middle" fontSize={b.text.length > 1 ? 17 : 21} fontWeight="900" fill="#14161f" fontFamily="system-ui, sans-serif">
               {b.text}
             </text>
           </g>

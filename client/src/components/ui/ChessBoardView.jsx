@@ -1,21 +1,34 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import BoardAnnotations from './BoardAnnotations.jsx';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import { usePrefs } from '../../store/prefsStore.js';
 import { BOARDS, PIECE_CODES, pieceUrl } from '../../lib/themes.js';
 
+// Feedback drawn on the piece itself: a soft coloured outline that follows
+// the piece's shape (square -> { color, pulse }).
+const PieceFx = createContext(null);
+
+function FxPiece({ set, code, square, squareWidth, isDragging }) {
+  const fx = useContext(PieceFx)?.[square];
+  const on = fx && !isDragging;
+  return (
+    <img
+      src={pieceUrl(set, code)}
+      alt=""
+      draggable={false}
+      className={on ? `piece-fx${fx.pulse ? ' piece-fx-pulse' : ''}` : undefined}
+      style={{ width: squareWidth, height: squareWidth, display: 'block', ...(on ? { '--fx': fx.color } : null) }}
+    />
+  );
+}
+
 // Piece renderers for the chosen set (cached per set: react-chessboard compares by identity).
 const pieceCache = {};
 function piecesFor(set) {
   if (!pieceCache[set]) {
     pieceCache[set] = Object.fromEntries(
-      PIECE_CODES.map((code) => [
-        code,
-        ({ squareWidth }) => (
-          <img src={pieceUrl(set, code)} alt="" draggable={false} style={{ width: squareWidth, height: squareWidth, display: 'block' }} />
-        ),
-      ])
+      PIECE_CODES.map((code) => [code, (p) => <FxPiece set={set} code={code} {...p} />])
     );
   }
   return pieceCache[set];
@@ -80,6 +93,13 @@ export default function ChessBoardView({
     setHints([]);
   }, [fen]);
 
+  // Glows become outlines on the pieces; the rest is drawn over the board.
+  const fx = useMemo(() => {
+    if (!annotations?.glows?.length) return null;
+    return Object.fromEntries(annotations.glows.map((g) => [g.square, { color: g.color, pulse: g.pulse }]));
+  }, [annotations]);
+  const drawn = useMemo(() => (annotations ? { ...annotations, glows: [] } : null), [annotations]);
+
   const squareStyles = useMemo(() => {
     const styles = {};
     if (lastMove) {
@@ -130,6 +150,7 @@ export default function ChessBoardView({
       className="board-ltr w-full rounded-2xl bg-gradient-to-b from-white/[0.06] to-transparent p-2 ring-1 ring-white/10"
     >
       <div className="relative" style={{ width: boardWidth, height: boardWidth }}>
+      <PieceFx.Provider value={fx}>
       <Chessboard
         position={fen}
         boardWidth={boardWidth}
@@ -153,7 +174,8 @@ export default function ChessBoardView({
         customDropSquareStyle={{ boxShadow: 'inset 0 0 0 4px rgba(255,255,255,0.75)' }}
         animationDuration={animations ? moveSpeed : 0}
       />
-      <BoardAnnotations annotations={annotations} orientation={orientation} />
+      </PieceFx.Provider>
+      <BoardAnnotations annotations={drawn} orientation={orientation} />
       </div>
     </div>
   );

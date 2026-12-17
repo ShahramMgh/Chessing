@@ -3,16 +3,16 @@
 import { useI18n } from '../lib/useI18n.js';
 
 export const GRADE_STYLE = {
-  brilliant: { symbol: '!!', color: '#14b8a6' },
-  great: { symbol: '!', color: '#3b82f6' },
-  best: { symbol: '★', color: '#16a34a' },
-  excellent: { symbol: '👍', color: '#22c55e' },
-  good: { symbol: '✓', color: '#65a30d' },
-  book: { symbol: '📖', color: '#a8865c' },
-  inaccuracy: { symbol: '?!', color: '#ca8a04' },
-  mistake: { symbol: '?', color: '#ea580c' },
-  miss: { symbol: '✗', color: '#e11d48' },
-  blunder: { symbol: '??', color: '#dc2626' },
+  brilliant: { symbol: '!!', color: '#2ec4b6' },
+  great: { symbol: '!', color: '#5b9cf5' },
+  best: { symbol: '★', color: '#3fbf7f' },
+  excellent: { symbol: '👍', color: '#5cc98d' },
+  good: { symbol: '✓', color: '#8fbf6a' },
+  book: { symbol: '📖', color: '#b9a0d6' },
+  inaccuracy: { symbol: '?!', color: '#f2c14e' },
+  mistake: { symbol: '?', color: '#f39a5b' },
+  miss: { symbol: '✗', color: '#ef7fa8' },
+  blunder: { symbol: '??', color: '#ec5f67' },
 };
 
 const NAMES = {

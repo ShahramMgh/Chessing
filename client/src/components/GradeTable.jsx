@@ -15,7 +15,7 @@ export default function GradeTable({ w, b, onPick }) {
               <td className="fa-num w-12 py-1.5 text-center font-bold text-white">{w[k] ?? 0}</td>
               <td className="py-1.5 text-center">
                 <button type="button" onClick={onPick ? () => onPick(k) : undefined} className={`inline-flex items-center gap-1.5 ${onPick ? 'hover:underline' : 'cursor-default'}`}>
-                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-black text-white" style={{ background: st.color }}>
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-black text-[#14161f]" style={{ background: st.color }}>
                     {st.symbol}
                   </span>
                   <span className="text-slate-300">{g.name(k)}</span>
