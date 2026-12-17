@@ -645,7 +645,15 @@ const LIST_MARKS = new Set(['brilliant', 'great', 'inaccuracy', 'mistake', 'miss
 function MoveList({ san, ply, go, qualities, grades, s }) {
   const ref = useRef(null);
   useEffect(() => {
-    ref.current?.querySelector('[data-active="1"]')?.scrollIntoView({ block: 'nearest' });
+    // Keep the current move in view by scrolling the list box only: the page
+    // itself never moves (scrollIntoView would scroll the window too).
+    const box = ref.current;
+    const el = box?.querySelector('[data-active="1"]');
+    if (!box || !el) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    const bottom = top + el.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = top - 4;
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 4;
   }, [ply]);
   const rows = [];
   for (let i = 0; i < san.length; i += 2) rows.push(i);
