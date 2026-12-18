@@ -19,6 +19,7 @@
 // Level: rating band of the learner, which sets what is worth explaining.
 
 import { puzzleForPrompt } from './puzzles.js';
+import { chessOrNull, pieceList, squaresIn, squareFact, probesText, threadText } from './boardFacts.js';
 
 const LANG_NAME = { en: 'English', fr: 'French', fa: 'Persian (Farsi)' };
 // "Plain text" makes the model drop the zero-width non-joiner; ask for it explicitly.
@@ -66,8 +67,10 @@ const TASK = {
     deep: "TASK: 3 sentences, max 75 words: the plan and why it suits the position; the first 1-2 moves that carry it out, each with its purpose; the opponent's counterplay to watch.",
   },
   ask: {
-    fast: 'TASK: answer the question directly in max 2 sentences, 40 words.',
-    deep: 'TASK: answer the question in max 4 sentences, 90 words, naming the key moves of the engine lines with their purpose.',
+    fast: `TASK: answer exactly the learner's question, directly, in max 3 sentences, 60 words.
+ASK_RULES`,
+    deep: `TASK: answer exactly the learner's question in max 5 sentences, 110 words.
+ASK_RULES`,
   },
   move: {
     fast: 'TASK: max 2 sentences, 35 words: what the move does or misses, in plain words; if there was a better move, name it and its purpose.',
@@ -108,6 +111,16 @@ Training focus: one concrete thing to practise next, specific to this game.`,
   },
 };
 
+const ASK_RULES = `- Where every piece stands comes only from "Board"; never put a piece on a square the list does not show.
+- Which pieces attack or defend a square comes only from "Square facts".
+- For "why not ..." / "why didn't ..." questions, answer from "Checked moves": say whether that move was really
+  worse (use its verdict words), and what the best answer to it does, using only the effects listed there.
+  If its verdict says it was about as good, say so: it was a fair choice, not a mistake.
+- If no checked move matches the question, say what the data shows and do not invent a reason.
+- Recommend a move to play only if the learner asks what to play.
+- If the learner says an earlier answer was wrong, check "Board"; if they are right, admit it in a few words and answer correctly.`;
+for (const d of ['fast', 'deep']) TASK.ask[d] = TASK.ask[d].replace('ASK_RULES', ASK_RULES);
+
 export function levelBand(rating) {
   const r = Number(rating) || 1200;
   if (r < 1000) return 'beginner';
@@ -127,6 +140,7 @@ export function maxTokensFor(mode, depth = 'fast') {
   if (mode === 'review') return deep ? 900 : 400;
   if (mode === 'classic') return deep ? 1400 : 700;
   if (mode === 'analysis') return deep ? 400 : 200;
+  if (mode === 'ask') return deep ? 380 : 240; // Persian needs more tokens per word
   return deep ? 300 : 160;
 }
 
@@ -231,8 +245,29 @@ function buildPosition(p, plies) {
 Moves: ${recent(history)}${opening ? `\nOpening: ${opening}` : ''}
 Stockfish lines:\n${linesText(engine.lines, plies) || '(none)'}
 Position:\n${compactFeatures(features)}`;
-  if (mode === 'ask' && userQuestion) return `${head}\nQuestion: "${userQuestion}"`;
+  if (mode === 'ask' && userQuestion) return `${head}\n${askFacts(p)}\nQuestion: "${String(userQuestion).slice(0, 500)}"`;
   return `${head}\nCoach now (why: ${reason || 'check-in'}).`;
+}
+
+// The board itself, facts about the squares the question names, the moves it is
+// about as Stockfish played them out, and the conversation so far.
+function askFacts(p) {
+  const c = chessOrNull(p.fen);
+  if (!c) return '';
+  const out = [`Board now (${c.turn() === 'w' ? 'White' : 'Black'} to move):\n${pieceList(c)}`];
+  const last = Array.isArray(p.history) && p.history.length ? p.history[p.history.length - 1] : null;
+  if (last) out.push(`Last move: ${String(last).slice(0, 10)}`);
+  const sqs = squaresIn(p.userQuestion);
+  if (sqs.length) {
+    out.push(`Square facts (now):\n${sqs.map((sq) => squareFact(c, sq)).join('\n')}`);
+    const before = chessOrNull(p.fenBefore);
+    if (before && last) out.push(`Square facts (before ${String(last).slice(0, 10)}):\n${sqs.map((sq) => squareFact(before, sq)).join('\n')}`);
+  }
+  const probes = probesText(p.probes);
+  out.push(`Checked moves (Stockfish played out the moves the question is about):\n${probes || '(none matched the question)'}`);
+  const thread = threadText(p.thread);
+  if (thread) out.push(`Earlier in this conversation (the coach's answers may contain errors; trust Board and Square facts):\n${thread}`);
+  return out.join('\n');
 }
 
 function buildMove(p, plies) {

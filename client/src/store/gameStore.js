@@ -21,6 +21,7 @@ import {
   recordHomework,
 } from '../lib/progress.js';
 import { analyzeGame, PASS_DEPTH, summarizeAnalysis } from '../analysis/gameAnalysis.js';
+import { probeCandidates, runProbes } from '../analysis/questionProbes.js';
 import { api } from '../lib/api.js';
 import { learnerRating, useAuthStore } from './authStore.js';
 import { botById, STYLE_LINES } from '../bots/roster.js';
@@ -88,6 +89,17 @@ async function analyzeWhite(fen, opts) {
   const top = result.lines[0] || { cp: 0, mate: null, pv: [], move: null };
   const white = toWhiteScore(fen, { cp: top.cp, mate: top.mate });
   return { ...result, top, white };
+}
+
+/** The learner's last questions with the coach's answers, oldest first. */
+function recentThread(notes, n = 3) {
+  const pairs = [];
+  for (let i = 0; i < notes.length; i++) {
+    if (notes[i].kind !== 'question') continue;
+    const ans = notes.slice(i + 1).find((x) => x.kind === 'answer' || x.kind === 'question');
+    pairs.push({ q: String(notes[i].text || '').slice(0, 300), a: ans?.kind === 'answer' ? String(ans.text || '').slice(0, 400) : '' });
+  }
+  return pairs.slice(-n);
 }
 
 function abortAllCoach(reason) {
@@ -890,6 +902,9 @@ export const useGameStore = create((set, get) => ({
     const fen = game.fen();
     lastCoachedPly = game.history().length;
     const historySnapshot = game.history();
+    const verboseSnapshot = userQuestion ? game.history({ verbose: true }) : [];
+    // The conversation so far, so a follow-up ("I have no knight on c3") is understood.
+    const thread = userQuestion ? recentThread(s.notes) : [];
 
     if (userQuestion) {
       set((st) => ({ notes: [...st.notes, { id: ++noteSeq, kind: 'question', title: '', text: userQuestion }] }));
@@ -903,6 +918,10 @@ export const useGameStore = create((set, get) => ({
       arrowsFrom: (p) => p._arrows,
       build: async () => {
         const analysis = await analyzeWhite(fen, { depth: COACH_DEPTH[get().depth], multipv: COACH_MULTIPV });
+        // Moves the question names but nobody played: let Stockfish play them out.
+        const probes = userQuestion
+          ? await runProbes(probeCandidates(verboseSnapshot, fen, userQuestion), analyzeWhite, formatEval, COACH_DEPTH[get().depth])
+          : [];
         const lines = analysis.lines.map((l, i) => ({
           rank: i + 1,
           moveSan: pvToSan(fen, l.pv, 1)[0] || (l.move ? l.move : '—'),
@@ -924,6 +943,9 @@ export const useGameStore = create((set, get) => ({
           reason,
           mode: userQuestion ? 'ask' : 'coached',
           userQuestion: userQuestion || '',
+          ...(userQuestion
+            ? { fen, fenBefore: verboseSnapshot.at(-1)?.before || null, probes, thread }
+            : {}),
           history: historySnapshot,
           opening: get().opening?.name || null,
         };
