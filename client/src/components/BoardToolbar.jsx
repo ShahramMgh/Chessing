@@ -3,7 +3,7 @@ import { useI18n } from '../lib/useI18n.js';
 
 // A compact action bar under the board: take back a move, ask for a hint or
 // for the opponent's threats (both on demand only), and toggle move sounds.
-export default function BoardToolbar() {
+export default function BoardToolbar({ compact = false, iconOnly = false }) {
   const status = useGameStore((s) => s.status);
   const thinking = useGameStore((s) => s.thinking);
   const engineReady = useGameStore((s) => s.engineReady);
@@ -24,19 +24,19 @@ export default function BoardToolbar() {
 
   return (
     <div
-      className="mx-auto flex w-fit items-center gap-1 rounded-2xl bg-ink-800/70 p-1 ring-1 ring-white/10 backdrop-blur"
+      className={`flex w-fit items-center rounded-2xl ring-1 ring-white/10 ${iconOnly ? 'gap-0.5 bg-ink-800/60 p-0.5' : 'mx-auto gap-1 bg-ink-800/70 p-1 backdrop-blur'}`}
       dir="ltr"
     >
-      <Btn onClick={takeback} disabled={!canUndo} icon="↩︎" label={t.undo} />
-      <Btn onClick={hint} disabled={!yourTurn || !engineReady} icon="💡" label={t.hint} tone="accent" on={hintOn} />
-      <Btn onClick={showThreats} disabled={!yourTurn || !engineReady} icon="⚠️" label={t.threats} title={t.threatsHint} tone="danger" on={threatOn} />
+      <Btn onClick={takeback} disabled={!canUndo} icon="↩︎" label={iconOnly ? '' : t.undo} title={t.undo} compact={compact} iconOnly={iconOnly} />
+      <Btn onClick={hint} disabled={!yourTurn || !engineReady} icon="💡" label={iconOnly ? '' : t.hint} title={t.hint} tone="accent" on={hintOn} compact={compact} iconOnly={iconOnly} />
+      <Btn onClick={showThreats} disabled={!yourTurn || !engineReady} icon="⚠️" label={iconOnly ? '' : t.threats} title={t.threatsHint} tone="danger" on={threatOn} compact={compact} iconOnly={iconOnly} />
       <span className="mx-0.5 h-5 w-px bg-white/10" />
-      <Btn on={soundOn} onClick={() => setSoundOn(!soundOn)} icon={soundOn ? '🔊' : '🔇'} label={t.sound} tone="toggle" />
+      <Btn on={soundOn} onClick={() => setSoundOn(!soundOn)} icon={soundOn ? '🔊' : '🔇'} label={compact || iconOnly ? '' : t.sound} title={t.sound} tone="toggle" compact={compact} iconOnly={iconOnly} />
     </div>
   );
 }
 
-function Btn({ onClick, disabled, icon, label, tone, on, title }) {
+function Btn({ onClick, disabled, icon, label, tone, on, title, compact, iconOnly }) {
   let cls = 'text-slate-200 hover:bg-white/[0.07]';
   if (tone === 'accent') cls = on ? 'bg-emerald-500/20 text-emerald-100' : 'text-emerald-200 hover:bg-emerald-500/15';
   else if (tone === 'danger') cls = on ? 'bg-red-500/20 text-red-100' : 'text-red-200 hover:bg-red-500/15';
@@ -47,8 +47,9 @@ function Btn({ onClick, disabled, icon, label, tone, on, title }) {
       onClick={onClick}
       disabled={disabled}
       title={title || label}
+      aria-label={title || label}
       aria-pressed={on === undefined ? undefined : !!on}
-      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition active:translate-y-px disabled:opacity-35 ${cls}`}
+      className={`inline-flex items-center gap-1.5 rounded-xl font-semibold transition active:translate-y-px disabled:opacity-35 ${iconOnly ? 'h-9 w-9 justify-center text-base' : compact ? 'px-3 py-2 text-[13px]' : 'px-3 py-1.5 text-xs'} ${cls}`}
     >
       <span aria-hidden>{icon}</span>
       {label}

@@ -4,7 +4,7 @@ import ChessBoardView from './ui/ChessBoardView.jsx';
 
 // Training board: a note's plan arrows (violet, on request), the lesson's next
 // book move (gold), the hint (green, on request) and the threat (red, on request).
-export default function Board() {
+export default function Board({ size = null }) {
   const fen = useGameStore((s) => s.fen);
   const playerColor = useGameStore((s) => s.playerColor);
   const lastMove = useGameStore((s) => s.lastMove);
@@ -46,6 +46,8 @@ export default function Board() {
       legalTargets={movesFrom}
       onMove={onPlayerDrop}
       markSquares={markSquares}
+      size={size}
+      framed={!size}
     />
   );
 }

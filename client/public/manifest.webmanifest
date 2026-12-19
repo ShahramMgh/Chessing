@@ -1,0 +1,13 @@
+{
+  "name": "ChessMentor",
+  "short_name": "ChessMentor",
+  "description": "AI chess coach: play, train, puzzles and openings.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070a14",
+  "theme_color": "#0a0e1a",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

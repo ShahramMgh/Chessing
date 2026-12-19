@@ -10,7 +10,8 @@ import { BidiContent, dirOf } from './ui/AiText.jsx';
 
 // Master Kian's notebook: every comment of the game, in order. Stockfish makes
 // the judgments (move quality, best moves, book checks); the notes explain them.
-export default function CoachPanel() {
+export default function CoachPanel({ variant = 'panel' }) {
+  const tab = variant === 'tab';
   const notes = useGameStore((s) => s.notes);
   const streaming = useGameStore((s) => s.coach.streaming);
   const mode = useGameStore((s) => s.mode);
@@ -32,9 +33,9 @@ export default function CoachPanel() {
   }, [notes.length, lastText]);
 
   return (
-    <div className="panel flex flex-col p-4">
+    <div className={tab ? 'flex min-h-0 flex-1 flex-col' : 'panel flex flex-col p-4'}>
       {/* header */}
-      <div className="mb-3 flex items-center gap-3">
+      <div className={tab ? 'hidden' : 'mb-3 flex items-center gap-3'}>
         <Avatar speaking={streaming} />
         <div className="min-w-0 flex-1">
           <div className="font-extrabold text-slate-100">{t.coachName}</div>
@@ -51,7 +52,7 @@ export default function CoachPanel() {
       </div>
 
       {/* how much the professor says */}
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className={tab ? 'hidden' : 'mb-3 flex items-center justify-between gap-2'}>
         <DepthSwitch compact />
         <button
           onClick={() => setMoveFeedback(!moveFeedback)}
@@ -67,7 +68,11 @@ export default function CoachPanel() {
       {/* notebook */}
       <div
         ref={scroller}
-        className="thin-scroll flex max-h-[calc(100vh-290px)] min-h-[160px] flex-col gap-2 overflow-y-auto rounded-2xl bg-ink-900/90 p-3 ring-1 ring-white/10"
+        className={
+          tab
+            ? 'thin-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3 py-2.5'
+            : 'thin-scroll flex max-h-[calc(100vh-290px)] min-h-[160px] flex-col gap-2 overflow-y-auto rounded-2xl bg-ink-900/90 p-3 ring-1 ring-white/10'
+        }
       >
         {notes.length === 0 && (
           <p className="p-1 text-[14px] leading-7 text-slate-300">
@@ -89,10 +94,31 @@ export default function CoachPanel() {
 
       {/* on-demand questions */}
       {started && mode !== 'silent' && (
-        <div className="mt-3">
+        <div className={tab ? 'shrink-0 border-t border-white/5 p-2' : 'mt-3'}>
           <AskCoach />
         </div>
       )}
+    </div>
+  );
+}
+
+/** How much the professor says (used in the phone layout's Game tab). */
+export function CoachSettings() {
+  const moveFeedback = useGameStore((s) => s.moveFeedback);
+  const setMoveFeedback = useGameStore((s) => s.setMoveFeedback);
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <DepthSwitch compact />
+      <button
+        onClick={() => setMoveFeedback(!moveFeedback)}
+        title={t.moveFeedbackHint}
+        className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold ring-1 transition ${
+          moveFeedback ? 'bg-indigo-500/20 text-indigo-100 ring-indigo-400/40' : 'text-slate-400 ring-white/10'
+        }`}
+      >
+        {moveFeedback ? '💬' : '🔕'} {t.moveFeedback}
+      </button>
     </div>
   );
 }

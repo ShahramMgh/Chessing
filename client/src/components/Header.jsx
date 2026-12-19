@@ -8,7 +8,7 @@ import Avatar from './ui/Avatar.jsx';
 import { useStrings } from '../lib/strings.js';
 
 // Main sections. Play and Learn open a menu of their pages.
-const NAV = [
+export const NAV = [
   { key: 'home', path: '/' },
   {
     key: 'play',
@@ -30,7 +30,7 @@ const NAV = [
   { key: 'leaderboard', path: '/leaderboard' },
 ];
 
-const MENU_STRINGS = {
+export const MENU_STRINGS = {
   en: {
     groups: { play: 'Play', learn: 'Learn' },
     bots: ['Bots', '54 personalities, earn stars'],
@@ -96,20 +96,20 @@ export default function Header({ health, section }) {
   const active = (n) => (n.items ? n.items.some(itemActive) : n.key === (section || 'home') || (n.path === '/' && !section));
 
   return (
-    <header className="relative z-40 mx-auto mb-5 flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-5">
-        <button onClick={() => navigate('/')} className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-400 via-violet-500 to-fuchsia-600 text-xl shadow-glow">
+    <header className="relative z-40 mx-auto mb-3 flex max-w-[1360px] items-center justify-between gap-3 md:mb-5 md:flex-wrap">
+      <div className="flex min-w-0 items-center gap-5">
+        <button onClick={() => navigate('/')} className="flex min-w-0 items-center gap-2 md:gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-2xl md:h-10 md:w-10 bg-gradient-to-br from-indigo-400 via-violet-500 to-fuchsia-600 text-xl shadow-glow">
             ♟️
           </div>
-          <div className="hidden text-start sm:block">
-            <div className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-lg font-extrabold leading-tight text-transparent">
+          <div className="text-start">
+            <div className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-base font-extrabold md:text-lg leading-tight text-transparent">
               {t.appTitle}
             </div>
-            <div className="text-[11px] text-slate-400">{t.headerSubtitle}</div>
+            <div className="hidden text-[11px] text-slate-400 sm:block">{t.headerSubtitle}</div>
           </div>
         </button>
-        <nav ref={navRef} className="flex items-center gap-1 rounded-2xl bg-ink-800/70 p-1 ring-1 ring-white/10 backdrop-blur">
+        <nav ref={navRef} className="hidden items-center md:flex gap-1 rounded-2xl bg-ink-800/70 p-1 ring-1 ring-white/10 backdrop-blur">
           {NAV.map((n) =>
             n.items ? (
               <div key={n.key} className="relative">
@@ -162,7 +162,7 @@ export default function Header({ health, section }) {
         </nav>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
         {health && (
           <span
             className={`hidden items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ring-1 md:flex ${
@@ -185,7 +185,7 @@ export default function Header({ health, section }) {
               className="flex items-center gap-2 rounded-full bg-ink-800/70 py-1 pe-3 ps-1 ring-1 ring-white/10 transition hover:bg-white/10"
             >
               <Avatar user={user} size={28} />
-              <span className="text-sm font-semibold text-slate-100">{user.username}</span>
+              <span className="hidden text-sm font-semibold text-slate-100 sm:inline">{user.username}</span>
               <span className="fa-num rounded-md bg-amber-400/15 px-1.5 py-0.5 text-xs font-bold text-amber-200">
                 {user.rating}
               </span>
@@ -222,7 +222,7 @@ export default function Header({ health, section }) {
             )}
           </div>
         ) : (
-          <button onClick={() => openModal('login')} className="btn-brand px-4 py-2">
+          <button onClick={() => openModal('login')} className="btn-brand whitespace-nowrap px-3 py-2 md:px-4">
             {t.signIn}
           </button>
         )}

@@ -19,6 +19,9 @@ const Bots = lazy(() => import('./views/Bots.jsx'));
 const Classics = lazy(() => import('./views/Classics.jsx'));
 const Openings = lazy(() => import('./views/Openings.jsx'));
 import { usePrefs } from './store/prefsStore.js';
+import { useIsMobile } from './lib/useMedia.js';
+import { useUiStore } from './store/uiStore.js';
+import BottomNav from './components/mobile/BottomNav.jsx';
 
 // App shell: header + the current screen, chosen from the URL hash.
 //   #/                 home
@@ -74,12 +77,27 @@ export default function App() {
   else if (section === 'settings') view = <Settings />;
   else view = <Home />;
 
+  // Phones: game screens are a fixed-height app screen (no page scroll; the
+  // small-viewport height never changes with the address bar), other pages
+  // scroll normally above a bottom tab bar.
+  const mobile = useIsMobile();
+  const immersive = useUiStore((st) => st.immersive);
+  const gameScreen = mobile && (section === 'train' || (section === 'game' && !!a));
+
   return (
-    <div className="min-h-screen px-4 pb-10 pt-4 sm:px-6">
-      <Header health={health} section={section || 'home'} />
-      <main key={section || 'home'} className="mx-auto max-w-[1360px] animate-fade-up">
-        <Suspense fallback={<div className="panel h-64 animate-pulse" />}>{view}</Suspense>
-      </main>
+    <div className={`flex flex-col ${gameScreen ? 'h-[100svh] overflow-hidden' : 'min-h-[100svh] overflow-x-clip'}`}>
+      <div
+        className={`flex flex-1 flex-col px-3 pt-3 sm:px-6 sm:pt-4 ${gameScreen ? 'min-h-0 pb-1' : 'pb-6 md:pb-10'}`}
+      >
+        <Header health={health} section={section || 'home'} />
+        <main
+          key={section || 'home'}
+          className={`mx-auto w-full max-w-[1360px] ${gameScreen ? 'min-h-0 flex-1' : 'animate-fade-up'}`}
+        >
+          <Suspense fallback={<div className="panel h-64 animate-pulse" />}>{view}</Suspense>
+        </main>
+      </div>
+      {!(gameScreen && immersive) && <BottomNav section={section || 'home'} />}
       <AuthModal />
     </div>
   );

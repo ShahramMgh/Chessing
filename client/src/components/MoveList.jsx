@@ -5,7 +5,7 @@ import { QUALITY } from '../lib/i18n.js';
 
 // Scrollable move history in paired rows. The player's moves carry the little
 // quality emoji so the log doubles as a review. Auto-scrolls to the latest.
-export default function MoveList() {
+export default function MoveList({ bare = false }) {
   const history = useGameStore((s) => s.history);
   const { t } = useI18n();
   const scroller = useRef(null);
@@ -20,8 +20,8 @@ export default function MoveList() {
   }
 
   return (
-    <div className="panel flex h-full flex-col p-3">
-      <div className="panel-label px-1">{t.movesTitle}</div>
+    <div className={bare ? 'flex min-h-0 flex-1 flex-col px-2 py-1' : 'panel flex h-full flex-col p-3'}>
+      {!bare && <div className="panel-label px-1">{t.movesTitle}</div>}
       <div ref={scroller} className="thin-scroll flex-1 overflow-y-auto pr-1" dir="ltr">
         {rows.length === 0 ? (
           <p className="px-2 pt-2 text-xs text-slate-500">{t.noMovesYet}</p>

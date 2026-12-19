@@ -1,10 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useIsMobile } from '../lib/useMedia.js';
+import { useUiStore } from '../store/uiStore.js';
+import { useStrings } from '../lib/strings.js';
+import MobileGameLayout, { EvalStrip } from '../components/mobile/MobileGameLayout.jsx';
+import { MOBILE_STRINGS } from '../components/mobile/strings.js';
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
 import Board from '../components/Board.jsx';
 import EvalBar from '../components/EvalBar.jsx';
 import MoveToasts from '../components/MoveToasts.jsx';
-import CoachPanel from '../components/CoachPanel.jsx';
+import CoachPanel, { CoachSettings } from '../components/CoachPanel.jsx';
 import ControlPanel, { GameCard } from '../components/ControlPanel.jsx';
 import StatusBar from '../components/StatusBar.jsx';
 import MoveList from '../components/MoveList.jsx';
@@ -33,6 +38,22 @@ export default function TrainView() {
     initEngine();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const mobile = useIsMobile();
+  const setImmersive = useUiStore((s) => s.setImmersive);
+  useEffect(() => {
+    setImmersive(mobile && playing);
+    return () => setImmersive(false);
+  }, [mobile, playing, setImmersive]);
+
+  if (mobile) {
+    return (
+      <>
+        <MobileTrain playing={playing} hasMoves={hasMoves} t={t} />
+        <SessionSummary />
+      </>
+    );
+  }
 
   return (
     <>
@@ -95,18 +116,18 @@ export default function TrainView() {
 }
 
 // A small tag on either edge of the board naming the side and showing captures.
-function PlayerTag({ edge, t }) {
+function PlayerTag({ edge, t, compact = false }) {
   const playerColor = useGameStore((s) => s.playerColor);
   const skill = useGameStore((s) => s.skill);
   const bot = botById(useGameStore((s) => s.botId));
   const isPlayer = edge === 'bottom';
-  if (!isPlayer && bot) return <BotTag bot={bot} />;
+  if (!isPlayer && bot) return compact ? <BotTagCompact bot={bot} /> : <BotTag bot={bot} />;
   const name = isPlayer ? t.player : t.opponent;
   const sub = isPlayer ? '' : `${t.level} ${skill}`;
   const glyph = isPlayer ? (playerColor === 'w' ? '♙' : '♟') : playerColor === 'w' ? '♟' : '♙';
 
   return (
-    <div className="flex items-center justify-between px-1">
+    <div className="flex w-full items-center justify-between px-1">
       <div className="flex items-center gap-2">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-lg ring-1 ring-white/10">
           {glyph}
@@ -155,6 +176,111 @@ function BotTag({ bot }) {
             ))}
           </span>
         )}
+        <CapturedPieces edge="top" />
+      </div>
+    </div>
+  );
+}
+
+// Phones: the board fills the width at a fixed size; coach, moves and the game
+// settings live in tabs under it.
+function MobileTrain({ playing, hasMoves, t }) {
+  const s = useStrings(MOBILE_STRINGS);
+  const notesLen = useGameStore((st) => st.notes.length);
+  const evalCp = useGameStore((st) => st.evalCp);
+  const evalMate = useGameStore((st) => st.evalMate);
+  const playerColor = useGameStore((st) => st.playerColor);
+  const [tab, setTab] = useState(playing ? 'coach' : 'game');
+  const [seen, setSeen] = useState(notesLen);
+
+  // A game starting moves you to the coach; a finished one back to the settings.
+  const wasPlaying = useRef(playing);
+  useEffect(() => {
+    if (playing !== wasPlaying.current) setTab(playing ? 'coach' : 'game');
+    wasPlaying.current = playing;
+  }, [playing]);
+  useEffect(() => {
+    if (tab === 'coach') setSeen(notesLen);
+  }, [tab, notesLen]);
+  const unread = tab === 'coach' ? 0 : Math.max(0, notesLen - seen);
+
+  const tabs = [
+    { key: 'coach', label: s.coach, badge: unread, scroll: false, content: <CoachPanel variant="tab" /> },
+    { key: 'moves', label: s.moves, scroll: false, content: <MoveList bare /> },
+    {
+      key: 'game',
+      label: s.game,
+      content: playing ? (
+        <div className="flex flex-col gap-3">
+          <GameCard />
+          <CoachSettings />
+          <StatusBar />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <ControlPanel />
+          {hasMoves && <ProgressPanel />}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="h-full">
+      <MobileGameLayout
+        top={<PlayerTag edge="top" t={t} compact />}
+        bottom={
+          <div className="flex w-full min-w-0 items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <PlayerTag edge="bottom" t={t} compact />
+            </div>
+            {playing && <BoardToolbar iconOnly />}
+          </div>
+        }
+        strip={<EvalStrip cp={evalCp} mate={evalMate} flip={playerColor === 'b'} />}
+        renderBoard={(size) => (
+          <>
+            <ThreatBanner />
+            <MoveToasts />
+            <Board size={size} />
+          </>
+        )}
+        tabs={tabs}
+        tab={tab}
+        onTab={setTab}
+      />
+    </div>
+  );
+}
+
+// Phone version of the bot row: one line for the name, one for what it says.
+function BotTagCompact({ bot }) {
+  const say = useGameStore((s) => s.botSay);
+  const thinking = useGameStore((s) => s.thinking);
+  return (
+    <div className="flex w-full min-w-0 items-center justify-between gap-2 px-1">
+      <div className="flex min-w-0 items-center gap-2">
+        <Avatar user={{ username: bot.name, avatar: bot.avatar, rating: bot.elo }} size={30} />
+        <div className="min-w-0 leading-tight">
+          <div className="flex items-center gap-1.5 text-[13px] font-bold text-slate-100">
+            <span className="truncate">{bot.name}</span>
+            <span className="fa-num shrink-0 rounded bg-white/10 px-1 text-[10px] font-semibold text-slate-400">{bot.elo}</span>
+            {thinking && (
+              <span className="inline-flex shrink-0 gap-0.5">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="h-1 w-1 animate-pulse rounded-full bg-slate-400" style={{ animationDelay: `${i * 150}ms` }} />
+                ))}
+              </span>
+            )}
+          </div>
+          {say?.text && (
+            <div key={say.id} dir="auto" className="pop-in truncate text-[11.5px] text-slate-300">
+              💬 {say.text}
+            </div>
+          )}
+        </div>
+      </div>
+      <div dir="ltr" className="shrink-0">
         <CapturedPieces edge="top" />
       </div>
     </div>

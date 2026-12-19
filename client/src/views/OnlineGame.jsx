@@ -5,6 +5,11 @@ import { navigate } from '../lib/router.js';
 import { useOnlineStore } from '../store/onlineStore.js';
 import ChessBoardView from '../components/ui/ChessBoardView.jsx';
 import { tcLabel } from './Lobby.jsx';
+import { useIsMobile } from '../lib/useMedia.js';
+import { useUiStore } from '../store/uiStore.js';
+import { useStrings } from '../lib/strings.js';
+import MobileGameLayout from '../components/mobile/MobileGameLayout.jsx';
+import { MOBILE_STRINGS } from '../components/mobile/strings.js';
 
 export function resultLabel(t, result, reason) {
   if (!result) return t.online.aborted;
@@ -20,6 +25,15 @@ export default function OnlineGame({ id }) {
   const g = o.game;
   const [confirmResign, setConfirmResign] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const mobile = useIsMobile();
+  const ms = useStrings(MOBILE_STRINGS);
+  const [tab, setTab] = useState('game');
+  const setImmersive = useUiStore((s) => s.setImmersive);
+  const live = !!g && g.status === 'active';
+  useEffect(() => {
+    setImmersive(mobile && live);
+    return () => setImmersive(false);
+  }, [mobile, live, setImmersive]);
 
   useEffect(() => {
     o.watchGame(id);
@@ -67,24 +81,7 @@ export default function OnlineGame({ id }) {
       : null;
   const myDelta = color && g.ratingChange ? (color === 'w' ? g.ratingChange.white : g.ratingChange.black) : null;
 
-  return (
-    <div className="grid animate-fade-up items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="mx-auto w-full" style={{ maxWidth: 'min(100%, calc(100vh - 210px))' }}>
-        <PlayerBar g={g} side={top} ms={clock(top)} active={!over && g.turn === top} t={t} />
-        <div className="my-2">
-          <ChessBoardView
-            fen={fen}
-            orientation={orientation}
-            lastMove={lastMove}
-            interactive={!over && color === g.turn && !o.pendingMove}
-            legalTargets={o.legalTargets}
-            onMove={o.move}
-          />
-        </div>
-        <PlayerBar g={g} side={bottom} ms={clock(bottom)} active={!over && g.turn === bottom} t={t} />
-      </div>
-
-      <div className="flex flex-col gap-4">
+  const info = (
         <div className="panel p-4">
           <div className="fa-num mb-1 text-xs text-slate-400">
             {tcLabel(t, g.timeControl.initial, g.timeControl.increment)} · {g.rated ? t.lobby.rated : t.lobby.casual}
@@ -177,6 +174,48 @@ export default function OnlineGame({ id }) {
             </div>
           )}
         </div>
+  );
+  const board = (size) => (
+    <ChessBoardView
+      fen={fen}
+      orientation={orientation}
+      lastMove={lastMove}
+      interactive={!over && color === g.turn && !o.pendingMove}
+      legalTargets={o.legalTargets}
+      onMove={o.move}
+      size={size}
+      framed={!size}
+    />
+  );
+
+  if (mobile) {
+    return (
+      <div className="h-full">
+        <MobileGameLayout
+          top={<PlayerBar g={g} side={top} ms={clock(top)} active={!over && g.turn === top} t={t} />}
+          bottom={<PlayerBar g={g} side={bottom} ms={clock(bottom)} active={!over && g.turn === bottom} t={t} />}
+          renderBoard={board}
+          tabs={[
+            { key: 'game', label: ms.game, content: info },
+            { key: 'moves', label: ms.moves, content: <MovesTable moves={g.moves} t={t} bare /> },
+          ]}
+          tab={tab}
+          onTab={setTab}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid animate-fade-up items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mx-auto w-full" style={{ maxWidth: 'min(100%, calc(100vh - 210px))' }}>
+        <PlayerBar g={g} side={top} ms={clock(top)} active={!over && g.turn === top} t={t} />
+        <div className="my-2">{board(null)}</div>
+        <PlayerBar g={g} side={bottom} ms={clock(bottom)} active={!over && g.turn === bottom} t={t} />
+      </div>
+
+      <div className="flex flex-col gap-4">
+        {info}
         <MovesTable moves={g.moves} t={t} />
       </div>
     </div>
@@ -197,7 +236,7 @@ function PlayerBar({ g, side, ms, active, t }) {
   const delta = g.ratingChange ? (side === 'w' ? g.ratingChange.white : g.ratingChange.black) : null;
   const low = ms != null && ms < 20_000;
   return (
-    <div className="flex items-center justify-between gap-3 px-1">
+    <div className="flex w-full items-center justify-between gap-3 px-1">
       <div className="flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-lg ring-1 ring-white/10">
           {side === 'w' ? '♔' : '♚'}
@@ -234,12 +273,12 @@ function PlayerBar({ g, side, ms, active, t }) {
   );
 }
 
-function MovesTable({ moves, t }) {
+function MovesTable({ moves, t, bare = false }) {
   const rows = [];
   for (let i = 0; i < moves.length; i += 2) rows.push([i / 2 + 1, moves[i], moves[i + 1]]);
   return (
-    <div className="panel max-h-[360px] overflow-y-auto p-3 thin-scroll">
-      <div className="panel-label px-1">{t.movesTitle}</div>
+    <div className={bare ? '' : 'panel max-h-[360px] overflow-y-auto p-3 thin-scroll'}>
+      {!bare && <div className="panel-label px-1">{t.movesTitle}</div>}
       {rows.length === 0 ? (
         <p className="px-1 text-xs text-slate-500">{t.noMovesYet}</p>
       ) : (

@@ -219,3 +219,24 @@ html[data-motion='off'] .ann-pulse, html[data-motion='off'] .ann-pop { animation
 }
 .piece-fx-pulse { animation: piece-fx-breathe 2.2s ease-in-out infinite; }
 html[data-motion='off'] .piece-fx-pulse { animation: none; }
+
+/* Phone app shell ------------------------------------------------------- */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.sheet-up {
+  animation: sheet-up 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Panels nested inside a phone tab drop their own card look. */
+.tab-flat .panel {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+/* No grey flash on tap, no rubber-band pull on game screens. */
+@media (max-width: 1023px) {
+  button, a { -webkit-tap-highlight-color: transparent; }
+  html { scrollbar-gutter: auto; }
+}

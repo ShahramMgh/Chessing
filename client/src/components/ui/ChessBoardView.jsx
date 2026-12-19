@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BoardAnnotations from './BoardAnnotations.jsx';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
@@ -66,6 +66,8 @@ export default function ChessBoardView({
   onMove = () => false,
   markSquares = null,
   annotations = null,
+  size = null,
+  framed = true,
 }) {
   const [selected, setSelected] = useState(null);
   const [hints, setHints] = useState([]);
@@ -75,17 +77,25 @@ export default function ChessBoardView({
 
   // Measure the framed wrapper so the board fills it exactly (react-chessboard
   // needs an explicit pixel width). The p-2 padding is 8px each side.
+  // With `size` the parent decides (phone layout); otherwise measure before the
+  // first paint and ignore 1px jitters, so the board never flashes or twitches.
+  const pad = framed ? 16 : 0;
   const wrapRef = useRef(null);
-  const [boardWidth, setBoardWidth] = useState(480);
-  useEffect(() => {
+  const [measured, setMeasured] = useState(0);
+  useLayoutEffect(() => {
+    if (size) return;
     const el = wrapRef.current;
     if (!el) return;
-    const measure = () => setBoardWidth(Math.max(240, Math.floor(el.clientWidth - 16)));
+    const measure = () => {
+      const w = Math.max(240, Math.floor(el.clientWidth - pad));
+      setMeasured((old) => (Math.abs(old - w) < 2 ? old : w));
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [size, pad]);
+  const boardWidth = size ? Math.floor(size - pad) : measured || 240;
 
   // Clear any selection whenever the position changes.
   useEffect(() => {
@@ -147,7 +157,8 @@ export default function ChessBoardView({
   return (
     <div
       ref={wrapRef}
-      className="board-ltr w-full rounded-2xl bg-gradient-to-b from-white/[0.06] to-transparent p-2 ring-1 ring-white/10"
+      className={`board-ltr ${size ? '' : 'w-full'} ${framed ? 'rounded-2xl bg-gradient-to-b from-white/[0.06] to-transparent p-2 ring-1 ring-white/10' : ''}`}
+      style={size ? { width: size, height: size } : undefined}
     >
       <div className="relative" style={{ width: boardWidth, height: boardWidth }}>
       <PieceFx.Provider value={fx}>
@@ -168,7 +179,7 @@ export default function ChessBoardView({
         customSquareStyles={squareStyles}
         customPieces={piecesFor(pieces)}
         showBoardNotation={coords}
-        customBoardStyle={{ borderRadius: '10px', overflow: 'hidden', boxShadow: '0 30px 70px -20px rgba(0,0,0,0.7)' }}
+        customBoardStyle={framed ? FRAMED_STYLE : FLAT_STYLE}
         customDarkSquareStyle={{ backgroundColor: colors.dark, ...grain }}
         customLightSquareStyle={{ backgroundColor: colors.light, ...grain }}
         customDropSquareStyle={{ boxShadow: 'inset 0 0 0 4px rgba(255,255,255,0.75)' }}
@@ -181,6 +192,8 @@ export default function ChessBoardView({
   );
 }
 
+const FRAMED_STYLE = { borderRadius: '10px', overflow: 'hidden', boxShadow: '0 30px 70px -20px rgba(0,0,0,0.7)' };
+const FLAT_STYLE = { borderRadius: '6px', overflow: 'hidden' };
 const tint = (c) => `linear-gradient(${c}, ${c})`;
 // Put a new image layer on top of a square's existing overlay, if any.
 const layer = (img, prev) => (prev?.backgroundImage ? `${img}, ${prev.backgroundImage}` : img);
