@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BOTS, LEVEL_GROUPS, botById } from '../bots/roster.js';
 import { BOT_STRINGS } from '../bots/strings.js';
 import { loadBotRecords, totalStars, MAX_STARS } from '../bots/botRecord.js';
@@ -9,6 +10,7 @@ import { navigate } from '../lib/router.js';
 import { useGameStore } from '../store/gameStore.js';
 import Avatar from '../components/ui/Avatar.jsx';
 import { flag } from './profile/strings.js';
+import { useIsMobile } from '../lib/useMedia.js';
 
 // Bot gallery: pick a personality, a colour and whether the professor talks,
 // then play it on the training board.
@@ -21,6 +23,8 @@ export default function Bots({ id }) {
   const bot = botById(selected);
   const beaten = BOTS.filter((b) => records[b.id]?.w > 0).length;
   const [level, setLevel] = useState('all');
+  const mobile = useIsMobile();
+  const [sheet, setSheet] = useState(false);
   const groups = LEVEL_GROUPS.map((g) => ({ ...g, list: BOTS.filter((b) => b.elo >= g.min && b.elo <= g.max) })).filter((g) => g.list.length);
   const starsOf = (b) => records[b.id]?.stars || 0;
   const notMaxed = BOTS.filter((b) => starsOf(b) < MAX_STARS);
@@ -73,7 +77,10 @@ export default function Bots({ id }) {
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {list.map((b) => (
-                    <BotCard key={b.id} bot={b} s={s} lang={lang} record={records[b.id]} active={b.id === selected} onClick={() => setSelected(b.id)} />
+                    <BotCard key={b.id} bot={b} s={s} lang={lang} record={records[b.id]} active={b.id === selected} onClick={() => {
+                      setSelected(b.id);
+                      if (mobile) setSheet(true);
+                    }} />
                   ))}
                 </div>
               </section>
@@ -81,7 +88,10 @@ export default function Bots({ id }) {
           })}
         </div>
 
-        {bot && <BotDetail key={bot.id} bot={bot} s={s} lang={lang} record={records[bot.id]} />}
+        {bot && !mobile && <BotDetail key={bot.id} bot={bot} s={s} lang={lang} record={records[bot.id]} />}
+        {bot && mobile && sheet && (
+          <BotDetail key={bot.id} bot={bot} s={s} lang={lang} record={records[bot.id]} sheet onClose={() => setSheet(false)} />
+        )}
       </div>
     </div>
   );
@@ -108,7 +118,7 @@ function BotCard({ bot, s, lang, record, active, onClick }) {
   );
 }
 
-function BotDetail({ bot, s, lang, record }) {
+function BotDetail({ bot, s, lang, record, sheet = false, onClose }) {
   const newGame = useGameStore((st) => st.newGame);
   const mode = useGameStore((st) => st.mode);
   const setMode = useGameStore((st) => st.setMode);
@@ -134,8 +144,7 @@ function BotDetail({ bot, s, lang, record }) {
     newGame({ playerColor: c, botId: bot.id, lessonId: null });
   };
 
-  return (
-    <aside className="panel pop-in sticky top-4 flex flex-col gap-4 overflow-hidden p-0">
+  const header = (
       <div className="relative px-5 pb-4 pt-6 text-center" style={{ background: 'linear-gradient(180deg, rgb(var(--accent-500) / 0.18), transparent)' }}>
         <div className="flex justify-center">
           <Avatar user={{ username: bot.name, avatar: bot.avatar, rating: bot.elo }} size={92} />
@@ -152,14 +161,17 @@ function BotDetail({ bot, s, lang, record }) {
           ))}
         </div>
       </div>
-
-      <div className="flex flex-col gap-4 px-5 pb-5">
-        <p dir="auto" className="text-sm leading-6 text-slate-300">{bot.bio[lang] || bot.bio.en}</p>
-
+  );
+  const greet = (
         <div dir="auto" className="rounded-xl rounded-ss-sm bg-white/[0.05] px-3 py-2 text-sm italic text-slate-200 ring-1 ring-white/10">
           “{bot.lines.greet[lang] || bot.lines.greet.en}”
         </div>
-
+  );
+  const bio = (
+        <p dir="auto" className="text-sm leading-6 text-slate-300">{bot.bio[lang] || bot.bio.en}</p>
+  );
+  const info = (
+    <>
         {openings.length > 0 && (
           <div>
             <div className="panel-label">{s.repertoire}</div>
@@ -201,7 +213,9 @@ function BotDetail({ bot, s, lang, record }) {
             <p className="text-xs text-slate-500">{s.notPlayed}</p>
           )}
         </div>
-
+    </>
+  );
+  const playAs = (
         <div>
           <div className="panel-label">{s.playAs}</div>
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/20 p-1 ring-1 ring-white/5">
@@ -223,7 +237,8 @@ function BotDetail({ bot, s, lang, record }) {
             ))}
           </div>
         </div>
-
+  );
+  const coachSwitch = (
         <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
           {s.coach}
           <button
@@ -236,10 +251,65 @@ function BotDetail({ bot, s, lang, record }) {
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-all ${mode !== 'silent' ? 'start-[22px]' : 'start-0.5'}`} />
           </button>
         </label>
-
+  );
+  const playBtn = (
         <button onClick={start} className="btn-brand w-full py-3 text-base">
           ▶ {fmt(s.play, { name: bot.name })}
         </button>
+  );
+
+  // Phones: a bottom sheet. Who the bot is at the top, its details scroll, and
+  // the colour, coach switch and Play button stay pinned at the bottom.
+  if (sheet) {
+    return createPortal(
+      <div className="fixed inset-0 z-[60] flex flex-col justify-end bg-black/60 backdrop-blur-[2px]" onClick={onClose}>
+        <div className="sheet-up flex max-h-[88svh] flex-col rounded-t-3xl bg-ink-800 shadow-card ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
+          <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-white/20" />
+          <div className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-3">
+            <Avatar user={{ username: bot.name, avatar: bot.avatar, rating: bot.elo }} size={52} />
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="truncate text-lg font-extrabold text-slate-100">
+                {bot.name} <span className="text-sm">{flag(bot.country)}</span>
+              </div>
+              <div className="fa-num mt-0.5 text-xs font-semibold text-slate-400">≈ {bot.elo} Elo · {s.styles[bot.style]}</div>
+              <div className="mt-1">
+                <Stars n={r.stars || 0} size={13} label={fmt(s.starsOf, { n: r.stars || 0, max: MAX_STARS })} />
+              </div>
+            </div>
+            <button onClick={onClose} aria-label="✕" className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full text-slate-400 active:bg-white/10">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+          <div className="thin-scroll flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-3">
+  <div dir="auto" className="rounded-xl rounded-ss-sm bg-white/[0.05] px-3 py-2 text-sm italic text-slate-200 ring-1 ring-white/10">
+            “{bot.lines.greet[lang] || bot.lines.greet.en}”
+          </div>
+            {bio}
+            {info}
+          </div>
+          <div className="flex shrink-0 flex-col gap-3 border-t border-white/5 p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+            {playAs}
+            {coachSwitch}
+            {playBtn}
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
+
+  return (
+    <aside className="panel pop-in sticky top-4 flex flex-col gap-4 overflow-hidden p-0">
+      {header}
+      <div className="flex flex-col gap-4 px-5 pb-5">
+        {bio}
+        {greet}
+        {info}
+        {playAs}
+        {coachSwitch}
+        {playBtn}
       </div>
     </aside>
   );

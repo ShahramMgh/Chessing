@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
 import { QUALITY, takeawayKey } from '../lib/i18n.js';
@@ -88,7 +89,7 @@ export default function SessionSummary() {
   // Phones: a bottom sheet. Result in one row, compact numbers, the review
   // folded, and the actions always visible at the bottom.
   if (mobile) {
-    return (
+    return createPortal(
       <div className="fixed inset-0 z-[60] flex flex-col justify-end bg-black/60 backdrop-blur-[2px]" onClick={close}>
         <div
           className="sheet-up flex max-h-[88svh] flex-col rounded-t-3xl bg-ink-800 shadow-card ring-1 ring-white/10"
@@ -141,7 +142,8 @@ export default function SessionSummary() {
             </div>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
