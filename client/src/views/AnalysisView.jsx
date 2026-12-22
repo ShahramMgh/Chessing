@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../lib/useI18n.js';
 import { navigate } from '../lib/router.js';
 import { api } from '../lib/api.js';
@@ -24,6 +24,8 @@ import { DepthSwitch } from '../components/SettingsMenu.jsx';
 import { resultLabel } from './OnlineGame.jsx';
 import { useBoardStore } from '../store/boardStore.js';
 import { BOARD_STRINGS } from '../analysis/boardStrings.js';
+import { SHORTCUT_STRINGS } from '../analysis/shortcutStrings.js';
+import ShortcutHelp, { MOD, ALT, modKey, typing } from '../components/ShortcutHelp.jsx';
 
 // Move-by-move analysis board for a finished game (training or online).
 export default function AnalysisView({ kind, id }) {
@@ -34,6 +36,7 @@ export default function AnalysisView({ kind, id }) {
   const me = useAuthStore((s) => s.user);
   const [tab, setTab] = useState('moves');
   const bs = useStrings(BOARD_STRINGS);
+  const ks = useStrings(SHORTCUT_STRINGS);
   const [flip, setFlip] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
@@ -129,19 +132,6 @@ export default function AnalysisView({ kind, id }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, id, engineLevel]);
 
-  // Keyboard navigation.
-  useEffect(() => {
-    const on = (e) => {
-      if (e.target.tagName === 'INPUT') return;
-      if (e.key === 'ArrowRight') useAnalysisStore.getState().next();
-      else if (e.key === 'ArrowLeft') useAnalysisStore.getState().prev();
-      else if (e.key === 'Home') useAnalysisStore.getState().goto(0);
-      else if (e.key === 'End') useAnalysisStore.getState().goto(Infinity);
-    };
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, []);
-
   const m = a.analysis && a.ply > 0 ? a.analysis.moves[a.ply - 1] : null;
   const fen = a.boardFen();
   const learner = a.meta?.learnerColor;
@@ -151,7 +141,66 @@ export default function AnalysisView({ kind, id }) {
   // Stepping through the game (moves you play yourself make their own sound).
   useMoveSounds(a.moves, a.ply, { enabled: a.status === 'ready' && !a.variation && !a.retry });
   const exploring = !!a.variation || !!a.retry;
+  const openBoard = () => {
+    const st = useAnalysisStore.getState();
+    useBoardStore.getState().open({ moves: st.moves, ply: st.ply });
+    useBoardStore.getState().setOrientation(orientation);
+    navigate('/board');
+  };
   const [layers, setLayers] = useReviewLayers();
+
+  // Keyboard shortcuts (? shows them all). The handler reads the latest
+  // values through a ref, so it is attached once.
+  const [showKeys, setShowKeys] = useState(false);
+  const keyCtx = useRef(null);
+  keyCtx.current = { m, flip, setFlip, layers, setLayers, setTab, orientation, openBoard: () => openBoard() };
+  useEffect(() => {
+    const on = (e) => {
+      if (typing(e)) return;
+      const st = useAnalysisStore.getState();
+      const k = keyCtx.current;
+      const moves = st.analysis?.moves || [];
+      const isMistake = (x) => x.byLearner && ['inaccuracy', 'mistake', 'blunder'].includes(x.quality);
+      const isCritical = (x) => ['mistake', 'blunder'].includes(x.quality);
+      const jumpTo = (test, dir) => {
+        const list = dir > 0 ? moves.filter((x) => x.ply > st.ply && test(x)) : moves.filter((x) => x.ply < st.ply && test(x)).reverse();
+        if (list[0]) st.goto(list[0].ply);
+      };
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const mod = modKey(e);
+      let act = null;
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const dir = key === 'ArrowRight' ? 1 : -1;
+        if (mod) act = () => st.goto(dir > 0 ? Infinity : 0);
+        else if (e.shiftKey && e.altKey) act = () => st.goto(st.ply + dir * 5);
+        else if (e.shiftKey) act = () => jumpTo(isMistake, dir);
+        else if (e.altKey) act = () => jumpTo(isCritical, dir);
+        else act = dir > 0 ? st.next : st.prev;
+      } else if (mod || e.altKey) return; // leave the browser's own shortcuts alone
+      else if (key === 'ArrowUp' || key === 'Home') act = () => st.goto(0);
+      else if (key === 'ArrowDown' || key === 'End') act = () => st.goto(Infinity);
+      else if (key === ' ') act = st.next;
+      else if (key === 'Escape') act = () => (st.retry ? st.exitRetry() : st.variation && st.exitVariation());
+      else if (key === 'b' && k.m?.bestLineSan?.length) act = () => st.showVariation(st.ply, k.m.bestLineSan, 1);
+      else if (key === 'r' && !e.shiftKey && k.m && isMistake(k.m)) act = () => st.startRetry(k.m.ply);
+      else if (key === 'h' && st.retry) act = st.retryHint;
+      else if (key === 's' && st.retry) act = st.retryReveal;
+      else if (key === 'n' && st.retry) act = st.nextRetry;
+      else if (key === 'e' && k.m && !st.variation && !st.retry) act = () => st.explain();
+      else if (key === 'f') act = () => k.setFlip(!k.flip);
+      else if (key === 'a') act = k.openBoard;
+      else if (key === 't') act = () => k.setTab((x) => (x === 'moves' ? 'summary' : 'moves'));
+      else if (['1', '2', '3', '4'].includes(key)) {
+        const name = ['best', 'threat', 'control', 'line'][Number(key) - 1];
+        act = () => k.setLayers({ ...k.layers, [name]: !k.layers[name] });
+      } else if (e.key === '?') act = () => setShowKeys(true);
+      if (!act) return;
+      e.preventDefault();
+      act();
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
 
   // Teaching visuals for the selected game move (badge, glow, best move,
   // threat, controlled squares, next moves) and short observations.
@@ -261,11 +310,7 @@ export default function AnalysisView({ kind, id }) {
             ⇅
           </button>
           <button
-            onClick={() => {
-              useBoardStore.getState().open({ moves: a.moves, ply: a.ply });
-              useBoardStore.getState().setOrientation(orientation);
-              navigate('/board');
-            }}
+            onClick={openBoard}
             title={bs.openBoardHint}
             className="btn-ghost ms-2 py-2 text-xs"
           >
@@ -274,6 +319,10 @@ export default function AnalysisView({ kind, id }) {
           <button onClick={a.nextMistake} className="btn-ghost ms-2 py-2 text-xs">
             ❗ {t.analysis.nextMistake}
           </button>
+          <button onClick={() => setShowKeys(true)} title={ks.button} aria-label={ks.button} className="btn-ghost ms-2 hidden py-2 text-xs md:inline-flex">
+            ⌨️ ?
+          </button>
+          {showKeys && <ShortcutHelp title={ks.title} groups={reviewKeyGroups(ks)} onClose={() => setShowKeys(false)} />}
         </div>
         <p className="mt-1 text-center text-[11px] text-slate-500">{t.analysis.keys}</p>
 
@@ -795,3 +844,49 @@ function Summary({ a, t }) {
   );
 }
 
+// The shortcut list shown by "?" in the game review.
+function reviewKeyGroups(ks) {
+  return [
+    {
+      title: ks.groups.move,
+      items: [
+        { keys: ['←'], label: ks.prev },
+        { keys: ['→', '/', 'Space'], label: ks.next },
+        { keys: [MOD, '←', '/', '↑', '/', 'Home'], label: ks.start },
+        { keys: [MOD, '→', '/', '↓', '/', 'End'], label: ks.end },
+        { keys: ['Shift', ALT, '←'], label: ks.back5 },
+        { keys: ['Shift', ALT, '→'], label: ks.fwd5 },
+      ],
+    },
+    {
+      title: ks.groups.jump,
+      items: [
+        { keys: ['Shift', '←'], label: ks.prevMistake },
+        { keys: ['Shift', '→'], label: ks.nextMistake },
+        { keys: [ALT, '←'], label: ks.prevCritical },
+        { keys: [ALT, '→'], label: ks.nextCritical },
+      ],
+    },
+    {
+      title: ks.groups.study,
+      items: [
+        { keys: ['B'], label: ks.bestLine },
+        { keys: ['E'], label: ks.explain },
+        { keys: ['R'], label: ks.retry },
+        { keys: ['H'], label: ks.hint },
+        { keys: ['S'], label: ks.reveal },
+        { keys: ['Esc'], label: ks.exit },
+      ],
+    },
+    {
+      title: ks.groups.board,
+      items: [
+        { keys: ['F'], label: ks.flip },
+        { keys: ['1', '2', '3', '4'], label: ks.layers },
+        { keys: ['T'], label: ks.tab },
+        { keys: ['A'], label: ks.openBoard },
+        { keys: ['?'], label: ks.help },
+      ],
+    },
+  ];
+}

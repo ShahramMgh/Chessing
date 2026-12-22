@@ -17,7 +17,9 @@ import { useIsMobile } from '../lib/useMedia.js';
 import ChessBoardView from '../components/ui/ChessBoardView.jsx';
 import EvalBarView from '../components/ui/EvalBarView.jsx';
 import DrawTools from '../components/DrawTools.jsx';
-import { useDrawStore } from '../store/drawStore.js';
+import { useDrawStore, posKey } from '../store/drawStore.js';
+import ShortcutHelp, { MOD, modKey, typing } from '../components/ShortcutHelp.jsx';
+import { SHORTCUT_STRINGS } from '../analysis/shortcutStrings.js';
 import MobileGameLayout, { EvalStrip } from '../components/mobile/MobileGameLayout.jsx';
 
 // The free analysis board (#/board): play both sides from any position, branch
@@ -95,6 +97,7 @@ const THREAT_COLOR = 'rgba(239, 68, 68, 0.88)';
 export default function AnalysisBoard() {
   const { t } = useI18n();
   const s = useStrings(BOARD_STRINGS);
+  const ks = useStrings(SHORTCUT_STRINGS);
   const mobile = useIsMobile();
   const b = useBoardStore();
   const node = b.nodes[b.currentId];
@@ -189,31 +192,72 @@ export default function AnalysisBoard() {
     if (best) b.playLine([best]);
   };
 
-  // Keyboard, like lichess.
+  // Keyboard shortcuts, like lichess plus modifiers (? lists them all).
+  const [showKeys, setShowKeys] = useState(false);
   const keyRef = useRef(null);
-  keyRef.current = { b, playBest, setThreat, setPrefs, prefs };
+  keyRef.current = { b, playBest, setThreat, setPrefs, prefs, editing, fen };
   useEffect(() => {
     const onKey = (e) => {
-      const el = e.target;
-      if (el.closest?.('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typing(e)) return;
       const k = keyRef.current;
-      const map = {
-        ArrowLeft: () => k.b.back(),
-        ArrowRight: () => k.b.forward(),
-        ArrowUp: () => k.b.first(),
-        Home: () => k.b.first(),
-        ArrowDown: () => k.b.last(),
-        End: () => k.b.last(),
-        f: () => k.b.flip(),
-        x: () => k.setThreat((v) => !v),
-        l: () => k.setPrefs({ on: !k.prefs.on }),
-        ' ': () => k.playBest(),
+      if (k.editing) return;
+      const bs = useBoardStore.getState();
+      const ds = useDrawStore.getState();
+      const nodes = bs.nodes;
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const mod = modKey(e);
+      // Branch points: a node with more than one continuation.
+      const prevFork = () => {
+        let n = nodes[bs.currentId];
+        while (n.parent) {
+          const p = nodes[n.parent];
+          if (p.children.length > 1 || !p.parent) return bs.goto(p.id);
+          n = p;
+        }
       };
-      const fn = map[e.key] || map[e.key.toLowerCase?.()];
-      if (fn) {
-        e.preventDefault();
-        fn();
-      }
+      const nextFork = () => {
+        let n = nodes[bs.currentId];
+        if (!n.children.length) return;
+        n = nodes[n.children[0]];
+        while (n.children.length === 1) n = nodes[n.children[0]];
+        bs.goto(n.id);
+      };
+      // The last node of the path that is still on the main line.
+      const toMainline = () => {
+        const path = bs.path();
+        let last = path[0];
+        for (let i = 1; i < path.length; i++) {
+          if (nodes[path[i].parent].children[0] !== path[i].id) break;
+          last = path[i];
+        }
+        bs.goto(last.id);
+      };
+      let act = null;
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const fwd = key === 'ArrowRight';
+        if (mod) act = fwd ? bs.last : bs.first;
+        else if (e.shiftKey) act = fwd ? nextFork : prevFork;
+        else if (!e.altKey) act = fwd ? bs.forward : bs.back;
+      } else if (mod && key === 'z' && !e.shiftKey) {
+        if (ds.undoStack.length) act = ds.undo;
+      } else if (mod && key === 'ArrowUp') act = () => bs.promote(bs.currentId);
+      else if (e.shiftKey && (key === 'Backspace' || key === 'Delete')) act = () => bs.remove(bs.currentId);
+      else if (mod || e.altKey) return; // leave the browser's own shortcuts alone
+      else if (key === 'ArrowUp' || key === 'Home') act = bs.first;
+      else if (key === 'ArrowDown' || key === 'End') act = bs.last;
+      else if (key === 'Escape') act = ds.pen ? () => ds.setPen(false) : toMainline;
+      else if (key === ' ') act = k.playBest;
+      else if (key === 'f') act = bs.flip;
+      else if (key === 'x') act = () => k.setThreat((v) => !v);
+      else if (key === 'l') act = () => k.setPrefs({ on: !k.prefs.on });
+      else if (key === 'a') act = () => k.setPrefs({ arrows: !k.prefs.arrows });
+      else if (['1', '2', '3', '5'].includes(key)) act = () => k.setPrefs({ multipv: Number(key) });
+      else if (key === 'd') act = () => ds.setPen(!ds.pen);
+      else if (key === 'c') act = () => ds.clear(posKey(k.fen));
+      else if (e.key === '?') act = () => setShowKeys(true);
+      if (!act) return;
+      e.preventDefault();
+      act();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -252,6 +296,7 @@ export default function AnalysisBoard() {
     <EnginePanel s={s} t={t} fen={threat ? threatFen || fen : fen} live={live} prefs={prefs} setPrefs={setPrefs} threat={threat} setThreat={setThreat} canThreat={!!nullMoveFen(fen)} over={over} onPlay={(pv, i) => { setThreat(false); b.playLine(pv, i); }} />
   );
   const tree = <MoveTree s={s} b={b} />;
+  const keysModal = showKeys && <ShortcutHelp title={ks.title} groups={boardKeyGroups(ks)} onClose={() => setShowKeys(false)} />;
   const editorPanel = (
     <EditorHelp
       s={s}
@@ -262,7 +307,7 @@ export default function AnalysisBoard() {
       }}
     />
   );
-  const tools = <ToolsPanel s={s} b={b} fen={fen} onSetup={() => {
+  const tools = <ToolsPanel s={s} ks={ks} onKeys={() => setShowKeys(true)} b={b} fen={fen} onSetup={() => {
         editorState = { ...parseBoardState(fen), pick: 'wP', error: null };
         setEditing(true);
       }} mobile={mobile} />;
@@ -313,6 +358,7 @@ export default function AnalysisBoard() {
         )}
       </div>
 
+      {keysModal}
       <div className="flex flex-col gap-4">
         {editing ? (
           <div className="panel p-4">{editorPanel}</div>
@@ -593,7 +639,7 @@ function MoveTree({ s, b }) {
 }
 
 // ---------------------------------------------------------------- tools
-function ToolsPanel({ s, b, fen, onSetup, mobile }) {
+function ToolsPanel({ s, ks, onKeys, b, fen, onSetup, mobile }) {
   const [fenText, setFenText] = useState(fen);
   const [pgnText, setPgnText] = useState('');
   const [error, setError] = useState(null);
@@ -671,7 +717,11 @@ function ToolsPanel({ s, b, fen, onSetup, mobile }) {
         </button>
       </div>
       {error && <p className="text-xs text-red-300">{error}</p>}
-      {!mobile && <p className="text-[11px] leading-5 text-slate-500">{s.keys}</p>}
+      {!mobile && (
+        <button onClick={onKeys} className="btn-ghost w-full py-1.5 text-xs">
+          ⌨️ {ks.button}
+        </button>
+      )}
     </div>
   );
 }
@@ -828,4 +878,49 @@ function EditorHelp({ s, onCancel, onDone }) {
 function parseBoardState(fen) {
   const { squares, rest } = parseBoard(fen);
   return { squares, turn: rest[0] || 'w' };
+}
+
+// The shortcut list shown by "?" on the analysis board.
+function boardKeyGroups(ks) {
+  return [
+    {
+      title: ks.groups.move,
+      items: [
+        { keys: ['←'], label: ks.prev },
+        { keys: ['→'], label: ks.next },
+        { keys: [MOD, '←', '/', '↑', '/', 'Home'], label: ks.start },
+        { keys: [MOD, '→', '/', '↓', '/', 'End'], label: ks.end },
+        { keys: ['Shift', '←'], label: ks.prevFork },
+        { keys: ['Shift', '→'], label: ks.nextFork },
+      ],
+    },
+    {
+      title: ks.groups.tree,
+      items: [
+        { keys: ['Esc'], label: ks.mainline },
+        { keys: [MOD, '↑'], label: ks.promote },
+        { keys: ['Shift', '⌫'], label: ks.remove },
+      ],
+    },
+    {
+      title: ks.groups.engine,
+      items: [
+        { keys: ['Space'], label: ks.bestMove },
+        { keys: ['L'], label: ks.engineToggle },
+        { keys: ['X'], label: ks.threat },
+        { keys: ['A'], label: ks.arrows },
+        { keys: ['1', '2', '3', '5'], label: ks.lines },
+      ],
+    },
+    {
+      title: ks.groups.board,
+      items: [
+        { keys: ['F'], label: ks.flip },
+        { keys: ['D'], label: ks.pen },
+        { keys: ['C'], label: ks.clearDraw },
+        { keys: [MOD, 'Z'], label: ks.undoDraw },
+        { keys: ['?'], label: ks.help },
+      ],
+    },
+  ];
 }
