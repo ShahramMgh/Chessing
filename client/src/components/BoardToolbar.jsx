@@ -1,5 +1,7 @@
 import { useGameStore } from '../store/gameStore.js';
 import { useI18n } from '../lib/useI18n.js';
+import { useDrawStore } from '../store/drawStore.js';
+import DrawTools from './DrawTools.jsx';
 
 // A compact action bar under the board: take back a move, ask for a hint or
 // for the opponent's threats (both on demand only), and toggle move sounds.
@@ -17,6 +19,7 @@ export default function BoardToolbar({ compact = false, iconOnly = false }) {
   const threatOn = useGameStore((s) => !!s.threat && !s.threat.none);
   const hintOn = useGameStore((s) => !!s.hintArrow);
   const setSoundOn = useGameStore((s) => s.setSoundOn);
+  const pen = useDrawStore((s) => s.pen);
   const { t } = useI18n();
 
   const yourTurn = status === 'playing' && !thinking && fen.split(' ')[1] === playerColor;
@@ -27,11 +30,18 @@ export default function BoardToolbar({ compact = false, iconOnly = false }) {
       className={`flex w-fit items-center rounded-2xl ring-1 ring-white/10 ${iconOnly ? 'gap-0.5 bg-ink-800/60 p-0.5' : 'mx-auto gap-1 bg-ink-800/70 p-1 backdrop-blur'}`}
       dir="ltr"
     >
+      {pen ? (
+        <DrawTools fen={fen} size={iconOnly ? 'sm' : 'md'} />
+      ) : (
+      <>
       <Btn onClick={takeback} disabled={!canUndo} icon="↩︎" label={iconOnly ? '' : t.undo} title={t.undo} compact={compact} iconOnly={iconOnly} />
       <Btn onClick={hint} disabled={!yourTurn || !engineReady} icon="💡" label={iconOnly ? '' : t.hint} title={t.hint} tone="accent" on={hintOn} compact={compact} iconOnly={iconOnly} />
       <Btn onClick={showThreats} disabled={!yourTurn || !engineReady} icon="⚠️" label={iconOnly ? '' : t.threats} title={t.threatsHint} tone="danger" on={threatOn} compact={compact} iconOnly={iconOnly} />
       <span className="mx-0.5 h-5 w-px bg-white/10" />
       <Btn on={soundOn} onClick={() => setSoundOn(!soundOn)} icon={soundOn ? '🔊' : '🔇'} label={compact || iconOnly ? '' : t.sound} title={t.sound} tone="toggle" compact={compact} iconOnly={iconOnly} />
+      <DrawTools fen={fen} size={iconOnly ? 'sm' : 'md'} />
+      </>
+      )}
     </div>
   );
 }

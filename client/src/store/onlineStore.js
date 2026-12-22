@@ -24,6 +24,7 @@ export const useOnlineStore = create((set, get) => ({
   game: null,
   receivedAt: 0,
   pendingMove: null, // optimistic move shown until the server confirms
+  premoves: [], // [{ from, to }] queued while the opponent thinks
   gameError: null,
 
   // ---- lobby ----
@@ -71,7 +72,7 @@ export const useOnlineStore = create((set, get) => ({
   // ---- game ----
   watchGame(id) {
     get().unwatchGame();
-    set({ game: null, gameError: null, pendingMove: null });
+    set({ game: null, gameError: null, pendingMove: null, premoves: [] });
     closeGame = subscribe(`/api/games/${id}/stream`, {
       state: (state) => {
         const prev = get().game;
@@ -83,6 +84,14 @@ export const useOnlineStore = create((set, get) => ({
           else sfx.move();
           if (last.includes('+') || last.includes('#')) sfx.check();
         }
+        // Our turn again: play the first queued premove (an illegal one cancels the queue).
+        if (state.status !== 'active') {
+          if (get().premoves.length) set({ premoves: [] });
+        } else if (state.turn === get().myColor() && get().premoves.length) {
+          const [next, ...rest] = get().premoves;
+          set({ premoves: rest });
+          if (!get().move(next.from, next.to)) set({ premoves: [] });
+        }
         if (prev && prev.status === 'active' && state.status !== 'active') {
           if (useGameStore.getState().soundOn) sfx.gameEnd();
           useAuthStore.getState().refresh(); // new rating in the header
@@ -93,6 +102,10 @@ export const useOnlineStore = create((set, get) => ({
   unwatchGame() {
     closeGame?.();
     closeGame = null;
+  },
+
+  setPremoves(premoves) {
+    set({ premoves });
   },
 
   myColor() {

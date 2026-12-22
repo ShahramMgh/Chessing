@@ -121,6 +121,7 @@ export const useGameStore = create((set, get) => ({
   status: 'menu', // 'menu' | 'playing' | 'over'
   result: null, // { outcome: 'win'|'loss'|'draw', reason }
   thinking: false,
+  premoves: [], // [{ from, to }] queued while the opponent thinks
   botId: null, // opponent personality (null = plain Stockfish at `skill`)
   botSay: null, // { text, id } — the bot's latest chat line
   assist: { hints: 0, takebacks: 0, coached: false }, // help used this game (bot stars)
@@ -229,6 +230,7 @@ export const useGameStore = create((set, get) => ({
       status: 'playing',
       result: null,
       thinking: false,
+      premoves: [],
       evalCp: 0,
       evalMate: null,
       toasts: [],
@@ -428,6 +430,21 @@ export const useGameStore = create((set, get) => ({
 
   // Legal destination squares from a given square — used for click-to-move and
   // hover hints on the board. Only active on the player's own turn.
+  setPremoves(premoves) {
+    set({ premoves });
+  },
+
+  // Play the first queued premove now that it is our turn. Returns true if it
+  // was played; an illegal one cancels the whole queue.
+  _runPremove() {
+    const [next, ...rest] = get().premoves;
+    if (!next) return false;
+    set({ premoves: rest });
+    const ok = get().onPlayerDrop(next.from, next.to);
+    if (!ok) set({ premoves: [] });
+    return ok;
+  },
+
   movesFrom(square) {
     const s = get();
     if (s.status !== 'playing' || s.thinking || game.turn() !== s.playerColor) return [];
@@ -574,6 +591,7 @@ export const useGameStore = create((set, get) => ({
 
     if (myGame !== gameId) return;
     if (game.isGameOver()) return get()._endGame();
+    if (get()._runPremove()) return;
     await get()._analyzeForTurn();
   },
 
@@ -1000,6 +1018,7 @@ export const useGameStore = create((set, get) => ({
       status: 'over',
       result: { outcome: 'loss', reason: 'resign' },
       thinking: false,
+      premoves: [],
       bookArrow: null,
       hintArrow: null,
       threat: null,
@@ -1025,6 +1044,7 @@ export const useGameStore = create((set, get) => ({
       status: 'over',
       result: { outcome, reason },
       thinking: false,
+      premoves: [],
       bookArrow: null,
       hintArrow: null,
       threat: null,

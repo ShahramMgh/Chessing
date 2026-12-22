@@ -11,6 +11,7 @@ const DEFAULTS = {
   animations: true, // piece glide, confetti and transitions
   coords: true,
   moveSpeed: 220, // ms
+  premove: true, // queue moves while the opponent thinks
 };
 
 function load() {

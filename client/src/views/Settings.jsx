@@ -22,6 +22,8 @@ const S = {
     animations: 'Animations',
     animationsHint: 'Piece glide, transitions and confetti',
     coords: 'Board coordinates',
+    premove: 'Premoves',
+    premoveHint: 'Make your next move while the opponent thinks; it plays as soon as it is your turn',
     speed: 'Piece speed',
     fast: 'Fast',
     slow: 'Smooth',
@@ -49,6 +51,8 @@ const S = {
     animations: 'Animations',
     animationsHint: 'Glissement des pièces, transitions et confettis',
     coords: 'Coordonnées',
+    premove: 'Prémouvements',
+    premoveHint: 'Joue ton prochain coup pendant que l’adversaire réfléchit ; il part dès que c’est ton tour',
     speed: 'Vitesse des pièces',
     fast: 'Rapide',
     slow: 'Fluide',
@@ -76,6 +80,8 @@ const S = {
     animations: 'انیمیشن‌ها',
     animationsHint: 'حرکت نرم مهره‌ها، گذارها و کاغذرنگی',
     coords: 'مختصات صفحه',
+    premove: 'پیش‌حرکت',
+    premoveHint: 'حرکت بعدی را وقتی حریف فکر می‌کند بزن؛ به محض رسیدن نوبتت اجرا می‌شود',
     speed: 'سرعت مهره‌ها',
     fast: 'سریع',
     slow: 'نرم',
@@ -106,7 +112,7 @@ export default function Settings() {
       <aside className="lg:sticky lg:top-4 lg:self-start">
         <div className="panel p-4">
           <div className="panel-label">{s.preview}</div>
-          <ChessBoardView fen={PREVIEW_FEN} lastMove={{ from: 'c4', to: 'f7' }} arrows={[['e1', 'g1']]} />
+          <ChessBoardView drawable={false} fen={PREVIEW_FEN} lastMove={{ from: 'c4', to: 'f7' }} arrows={[['e1', 'g1']]} />
           <div className="mt-3 flex gap-2">
             <button className="btn-ghost flex-1" onClick={() => sfx.preview(p.soundPack)}>
               🔊 {s.sounds[p.soundPack]}
@@ -199,6 +205,7 @@ export default function Settings() {
             <div className="flex flex-col gap-4">
               <Toggle label={s.animations} hint={s.animationsHint} on={p.animations} onChange={(v) => p.set({ animations: v })} />
               <Toggle label={s.coords} on={p.coords} onChange={(v) => p.set({ coords: v })} />
+              <Toggle label={s.premove} hint={s.premoveHint} on={p.premove} onChange={(v) => p.set({ premove: v })} />
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-slate-200">{s.speed}</span>
                 <input

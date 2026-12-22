@@ -50,7 +50,7 @@ export default function LinePreview({ line, orientation = 'white', labels }) {
   return (
     <div className="mt-2 rounded-xl bg-ink-800/80 p-2 ring-1 ring-white/10">
       <div className="mx-auto w-full max-w-[260px]">
-        <ChessBoardView fen={steps[i].fen} orientation={orientation} lastMove={steps[i].move} arrows={arrows} />
+        <ChessBoardView drawable={false} fen={steps[i].fen} orientation={orientation} lastMove={steps[i].move} arrows={arrows} />
       </div>
       <div dir="ltr" className="mt-2 flex flex-wrap items-center gap-1 text-xs">
         {steps.slice(1).map((st, k) => (

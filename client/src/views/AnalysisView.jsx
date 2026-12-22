@@ -22,6 +22,8 @@ import { Chess } from 'chess.js';
 import { PROFILE_STRINGS } from './profile/strings.js';
 import { DepthSwitch } from '../components/SettingsMenu.jsx';
 import { resultLabel } from './OnlineGame.jsx';
+import { useBoardStore } from '../store/boardStore.js';
+import { BOARD_STRINGS } from '../analysis/boardStrings.js';
 
 // Move-by-move analysis board for a finished game (training or online).
 export default function AnalysisView({ kind, id }) {
@@ -31,6 +33,7 @@ export default function AnalysisView({ kind, id }) {
   const engineLevel = useEngineLevel();
   const me = useAuthStore((s) => s.user);
   const [tab, setTab] = useState('moves');
+  const bs = useStrings(BOARD_STRINGS);
   const [flip, setFlip] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
@@ -243,7 +246,7 @@ export default function AnalysisView({ kind, id }) {
         {m && !exploring && <LayerChips layers={layers} setLayers={setLayers} rs={rs} />}
 
         {/* navigation */}
-        <div className="mt-3 flex items-center justify-center gap-1" dir="ltr">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-1" dir="ltr">
           {[
             ['⏮', () => a.goto(0)],
             ['◀', a.prev],
@@ -256,6 +259,17 @@ export default function AnalysisView({ kind, id }) {
           ))}
           <button onClick={() => setFlip(!flip)} title={t.analysis.flip} className="btn-ghost ms-2 py-2">
             ⇅
+          </button>
+          <button
+            onClick={() => {
+              useBoardStore.getState().open({ moves: a.moves, ply: a.ply });
+              useBoardStore.getState().setOrientation(orientation);
+              navigate('/board');
+            }}
+            title={bs.openBoardHint}
+            className="btn-ghost ms-2 py-2 text-xs"
+          >
+            🔬 {bs.openBoard}
           </button>
           <button onClick={a.nextMistake} className="btn-ghost ms-2 py-2 text-xs">
             ❗ {t.analysis.nextMistake}

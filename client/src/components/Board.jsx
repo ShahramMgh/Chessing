@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useGameStore } from '../store/gameStore.js';
 import ChessBoardView from './ui/ChessBoardView.jsx';
+import { usePrefs } from '../store/prefsStore.js';
 
 // Training board: a note's plan arrows (violet, on request), the lesson's next
 // book move (gold), the hint (green, on request) and the threat (red, on request).
@@ -14,6 +15,14 @@ export default function Board({ size = null }) {
   const threat = useGameStore((s) => s.threat);
   const onPlayerDrop = useGameStore((s) => s.onPlayerDrop);
   const movesFrom = useGameStore((s) => s.movesFrom);
+  const status = useGameStore((s) => s.status);
+  const premoves = useGameStore((s) => s.premoves);
+  const setPremoves = useGameStore((s) => s.setPremoves);
+  const premoveOn = usePrefs((p) => p.premove);
+  const premove = useMemo(
+    () => (premoveOn && status === 'playing' ? { color: playerColor, queue: premoves, onChange: setPremoves } : null),
+    [premoveOn, status, playerColor, premoves, setPremoves]
+  );
 
   const allArrows = useMemo(() => {
     const a = [...(arrows || [])];
@@ -48,6 +57,7 @@ export default function Board({ size = null }) {
       markSquares={markSquares}
       size={size}
       framed={!size}
+      premove={premove}
     />
   );
 }

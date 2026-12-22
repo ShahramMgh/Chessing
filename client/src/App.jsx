@@ -10,6 +10,7 @@ const TrainView = lazy(() => import('./views/TrainView.jsx'));
 const Lobby = lazy(() => import('./views/Lobby.jsx'));
 const OnlineGame = lazy(() => import('./views/OnlineGame.jsx'));
 const AnalysisView = lazy(() => import('./views/AnalysisView.jsx'));
+const AnalysisBoard = lazy(() => import('./views/AnalysisBoard.jsx'));
 const Leaderboard = lazy(() => import('./views/Leaderboard.jsx'));
 const Puzzles = lazy(() => import('./views/Puzzles.jsx'));
 const Learn = lazy(() => import('./views/Learn.jsx'));
@@ -31,6 +32,7 @@ import BottomNav from './components/mobile/BottomNav.jsx';
 //   #/game/<id>        online game
 //   #/analysis/local   analysis board for the last training game
 //   #/analysis/online/<id>  analysis board for an online game
+//   #/board            free analysis board (any position, variations, live engine)
 //   #/leaderboard      ratings
 //   #/puzzles[/<mode>]  puzzles (rated, themes, streak, daily)
 //   #/learn[/<slug>]   tactics lessons
@@ -68,6 +70,7 @@ export default function App() {
   else if (section === 'bots') view = <Bots id={a} />;
   else if (section === 'game' && a) view = <OnlineGame id={a} />;
   else if (section === 'analysis') view = <AnalysisView kind={a} id={b} />;
+  else if (section === 'board') view = <AnalysisBoard />;
   else if (section === 'leaderboard') view = <Leaderboard />;
   else if (section === 'puzzles') view = <Puzzles mode={a} arg={b} />;
   else if (section === 'learn') view = <Learn slug={a} />;
@@ -82,7 +85,7 @@ export default function App() {
   // scroll normally above a bottom tab bar.
   const mobile = useIsMobile();
   const immersive = useUiStore((st) => st.immersive);
-  const gameScreen = mobile && (section === 'train' || (section === 'game' && !!a));
+  const gameScreen = mobile && (section === 'train' || section === 'board' || (section === 'game' && !!a));
 
   return (
     <div className={`flex flex-col ${gameScreen ? 'h-[100svh] overflow-hidden' : 'min-h-[100svh] overflow-x-clip'}`}>

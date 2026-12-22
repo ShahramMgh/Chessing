@@ -25,6 +25,7 @@ export const NAV = [
       { key: 'lessons', path: '/learn', icon: '📚', sections: ['learn'] },
       { key: 'openings', path: '/openings', icon: '📖' },
       { key: 'classics', path: '/classics', icon: '🏛️' },
+      { key: 'board', path: '/board', icon: '🔬' },
     ],
   },
   { key: 'leaderboard', path: '/leaderboard' },
@@ -39,6 +40,7 @@ export const MENU_STRINGS = {
     lessons: ['Tactics lessons', 'Forks, pins, mates, endgames'],
     openings: ['Openings', '46 systems, drills and traps'],
     classics: ['Famous games', 'Masterpieces explained'],
+    board: ['Analysis board', 'Any position, variations, live Stockfish'],
   },
   fr: {
     groups: { play: 'Jouer', learn: 'Apprendre' },
@@ -48,6 +50,7 @@ export const MENU_STRINGS = {
     lessons: ['Leçons de tactique', 'Fourchettes, clouages, mats, finales'],
     openings: ['Ouvertures', '46 systèmes, exercices et pièges'],
     classics: ['Parties célèbres', 'Chefs-d’œuvre expliqués'],
+    board: ['Échiquier d’analyse', 'Toute position, variantes, Stockfish en direct'],
   },
   fa: {
     groups: { play: 'بازی', learn: 'آموزش' },
@@ -57,6 +60,7 @@ export const MENU_STRINGS = {
     lessons: ['درس‌های تاکتیک', 'چنگال، آچمز، مات، آخربازی'],
     openings: ['گشایش‌ها', '۴۶ سیستم، تمرین و تله'],
     classics: ['بازی‌های مشهور', 'شاهکارها با توضیح'],
+    board: ['صفحهٔ تحلیل', 'هر وضعیتی، شاخه‌ها، استاکفیش زنده'],
   },
 };
 

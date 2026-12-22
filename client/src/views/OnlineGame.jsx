@@ -10,6 +10,8 @@ import { useUiStore } from '../store/uiStore.js';
 import { useStrings } from '../lib/strings.js';
 import MobileGameLayout from '../components/mobile/MobileGameLayout.jsx';
 import { MOBILE_STRINGS } from '../components/mobile/strings.js';
+import { usePrefs } from '../store/prefsStore.js';
+import DrawTools from '../components/DrawTools.jsx';
 
 export function resultLabel(t, result, reason) {
   if (!result) return t.online.aborted;
@@ -22,6 +24,7 @@ export function resultLabel(t, result, reason) {
 export default function OnlineGame({ id }) {
   const { t } = useI18n();
   const o = useOnlineStore();
+  const premoveOn = usePrefs((p) => p.premove);
   const g = o.game;
   const [confirmResign, setConfirmResign] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -183,6 +186,7 @@ export default function OnlineGame({ id }) {
       interactive={!over && color === g.turn && !o.pendingMove}
       legalTargets={o.legalTargets}
       onMove={o.move}
+      premove={!over && color && premoveOn ? { color, queue: o.premoves, onChange: o.setPremoves } : null}
       size={size}
       framed={!size}
     />
@@ -193,7 +197,7 @@ export default function OnlineGame({ id }) {
       <div className="h-full">
         <MobileGameLayout
           top={<PlayerBar g={g} side={top} ms={clock(top)} active={!over && g.turn === top} t={t} />}
-          bottom={<PlayerBar g={g} side={bottom} ms={clock(bottom)} active={!over && g.turn === bottom} t={t} />}
+          bottom={<PlayerBar g={g} side={bottom} ms={clock(bottom)} active={!over && g.turn === bottom} t={t} tools={<DrawTools fen={fen} size="sm" />} />}
           renderBoard={board}
           tabs={[
             { key: 'game', label: ms.game, content: info },
@@ -211,7 +215,7 @@ export default function OnlineGame({ id }) {
       <div className="mx-auto w-full" style={{ maxWidth: 'min(100%, calc(100vh - 210px))' }}>
         <PlayerBar g={g} side={top} ms={clock(top)} active={!over && g.turn === top} t={t} />
         <div className="my-2">{board(null)}</div>
-        <PlayerBar g={g} side={bottom} ms={clock(bottom)} active={!over && g.turn === bottom} t={t} />
+        <PlayerBar g={g} side={bottom} ms={clock(bottom)} active={!over && g.turn === bottom} t={t} tools={<DrawTools fen={fen} />} />
       </div>
 
       <div className="flex flex-col gap-4">
@@ -231,18 +235,18 @@ function fmtClock(ms) {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
-function PlayerBar({ g, side, ms, active, t }) {
+function PlayerBar({ g, side, ms, active, t, tools = null }) {
   const p = side === 'w' ? g.white : g.black;
   const delta = g.ratingChange ? (side === 'w' ? g.ratingChange.white : g.ratingChange.black) : null;
   const low = ms != null && ms < 20_000;
   return (
-    <div className="flex w-full items-center justify-between gap-3 px-1">
-      <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-lg ring-1 ring-white/10">
+    <div className="flex w-full items-center justify-between gap-2 px-1">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/5 text-lg ring-1 ring-white/10">
           {side === 'w' ? '♔' : '♚'}
         </span>
-        <div className="leading-tight">
-          <div className="text-sm font-bold text-slate-100">{p.username}</div>
+        <div className="min-w-0 leading-tight">
+          <div className="truncate text-sm font-bold text-slate-100">{p.username}</div>
           <div className="fa-num text-[11px] text-slate-500">
             {p.rating}
             {delta != null && (
@@ -255,10 +259,11 @@ function PlayerBar({ g, side, ms, active, t }) {
           </div>
         </div>
       </div>
+      {tools && <div className="ms-auto flex shrink-0 items-center">{tools}</div>}
       {ms != null && (
         <div
           dir="ltr"
-          className={`fa-num rounded-xl px-3 py-1.5 font-mono text-xl font-bold transition ${
+          className={`fa-num shrink-0 rounded-xl px-3 py-1.5 font-mono text-xl font-bold transition ${
             active
               ? low
                 ? 'bg-red-500/90 text-white'

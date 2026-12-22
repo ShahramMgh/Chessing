@@ -211,7 +211,7 @@ function Landing() {
         <div className="relative mx-auto w-full max-w-[460px]">
           <div className="absolute -inset-6 rounded-[2rem] bg-indigo-500/20 blur-3xl" aria-hidden="true" />
           <div className="relative">
-            <ChessBoardView fen={frame.fen} lastMove={frame.last} />
+            <ChessBoardView drawable={false} fen={frame.fen} lastMove={frame.last} />
             <p className="mt-2 text-center text-xs text-slate-500">Morphy – Duke Karl & Count Isouard, Paris 1858</p>
           </div>
         </div>
@@ -350,7 +350,7 @@ function DailyPuzzle() {
       {view ? (
         <button onClick={() => navigate('/puzzles/daily')} className="group flex flex-1 flex-col gap-3 text-start">
           <div className="mx-auto w-full max-w-[260px] transition group-hover:scale-[1.02]">
-            <ChessBoardView fen={view.fen} lastMove={view.last} orientation={view.turn === 'w' ? 'white' : 'black'} />
+            <ChessBoardView drawable={false} fen={view.fen} lastMove={view.last} orientation={view.turn === 'w' ? 'white' : 'black'} />
           </div>
           <div className="flex items-center justify-between">
             <span className="text-sm text-slate-300">{fmt(s.toMove, { side: view.turn === 'w' ? s.white : s.black })}</span>

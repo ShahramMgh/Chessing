@@ -156,6 +156,70 @@ export class StockfishEngine {
   }
 
   /**
+   * Live analysis for the analysis board: streams the lines as the search
+   * deepens (onUpdate, at most every ~150ms) until `depth` or cancel().
+   * Returns { cancel, done }. A cancelled job that has not started yet is
+   * skipped; a running one is stopped (Stockfish answers with bestmove).
+   * @param {string} fen
+   * @param {{multipv?:number, depth?:number, onUpdate:(r:{depth:number, lines:Array, done:boolean})=>void}} opts
+   */
+  analyzeLive(fen, { multipv = 1, depth = 22, onUpdate }) {
+    let cancelled = false;
+    let running = false;
+    const done = this._enqueue((resolve) => {
+      if (cancelled) return resolve(null);
+      running = true;
+      const linesByPv = new Map();
+      let maxDepth = 0;
+      let last = 0;
+      let timer = null;
+      const snapshot = (isDone) => ({
+        depth: maxDepth,
+        done: isDone,
+        lines: [...linesByPv.values()]
+          .sort((a, b) => a.multipv - b.multipv)
+          .map((i) => ({ multipv: i.multipv, depth: i.depth, pv: i.pv, move: i.pv[0] || null, nps: i.nps, ...normaliseScore(i.score) })),
+      });
+      const emit = () => {
+        timer = null;
+        last = performance.now();
+        if (!cancelled) onUpdate(snapshot(false));
+      };
+      const handler = (line) => {
+        const info = parseInfoLine(line);
+        if (info) {
+          // A new depth may drop lines the engine has not re-searched yet: keep them.
+          linesByPv.set(info.multipv, info);
+          if (info.depth > maxDepth) maxDepth = info.depth;
+          if (!timer) timer = setTimeout(emit, Math.max(0, 150 - (performance.now() - last)));
+          return;
+        }
+        if (parseBestMove(line)) {
+          this._handlers.delete(handler);
+          if (timer) clearTimeout(timer);
+          running = false;
+          if (!cancelled) onUpdate(snapshot(true));
+          resolve(null);
+        }
+      };
+      this._handlers.add(handler);
+      this._send('setoption name Skill Level value 20');
+      this._send('setoption name UCI_LimitStrength value false');
+      this._send(`setoption name MultiPV value ${Math.max(1, multipv)}`);
+      this._send(`position fen ${fen}`);
+      this._send(`go depth ${depth}`);
+    });
+    return {
+      done,
+      cancel: () => {
+        if (cancelled) return;
+        cancelled = true;
+        if (running) this._send('stop');
+      },
+    };
+  }
+
+  /**
    * Pick the opponent's move at a given Skill Level (0-20). Lower levels also
    * search shallower, which makes weak play feel more natural and stay fast.
    * @param {string} fen
