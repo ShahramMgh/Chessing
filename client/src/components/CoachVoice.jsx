@@ -29,19 +29,33 @@ export function useVoiceAvailable() {
 }
 
 /**
- * Reads each new coach note aloud while the voice is on. Mounted by the
+ * Reads the gist of each new coach note while the voice is on. Mounted by the
  * training screen (not the panel), so it keeps talking on any phone tab.
- * Notes that existed before the voice was turned on are never read.
+ *
+ * It stays with the game: your next move cuts the voice off, and a note about
+ * an earlier move is never read once you have moved again. Notes that existed
+ * before the voice was turned on are never read.
  */
 export function useCoachVoice() {
   const { lang } = useI18n();
   const notes = useGameStore((s) => s.notes);
+  const playerColor = useGameStore((s) => s.playerColor);
+  const myMoves = useGameStore((s) => s.history.filter((h) => h.color === s.playerColor).length);
   const ok = useVoiceAvailable();
   const enabled = useVoiceStore((s) => s.enabled);
   const on = ok && enabled;
   const done = useRef(null);
+  const bornAt = useRef(new Map()); // note id -> your move count when it appeared
+
+  // Your move: whatever is being said is about the past now.
+  const lastMoves = useRef(myMoves);
+  useEffect(() => {
+    if (myMoves !== lastMoves.current) useVoiceStore.getState().stop();
+    lastMoves.current = myMoves;
+  }, [myMoves, playerColor]);
 
   useEffect(() => {
+    for (const n of notes) if (!bornAt.current.has(n.id)) bornAt.current.set(n.id, myMoves);
     if (done.current === null || !on) {
       done.current = new Set(notes.map((n) => n.id));
       return;
@@ -49,14 +63,28 @@ export function useCoachVoice() {
     for (const n of notes) {
       if (done.current.has(n.id) || n.streaming) continue;
       done.current.add(n.id);
-      if (SPOKEN_KINDS.has(n.kind) && n.text && !n.error && !n.preview) useVoiceStore.getState().speak(n.id, n.text, lang);
+      const fresh = bornAt.current.get(n.id) === myMoves;
+      if (fresh && SPOKEN_KINDS.has(n.kind) && n.text && !n.error && !n.preview) {
+        useVoiceStore.getState().speak(n.id, spokenNote(n.text, n.kind), lang, { now: true });
+      }
     }
-  }, [notes, on, lang]);
+  }, [notes, on, lang, myMoves]);
 
   useEffect(() => {
     if (on) useVoiceStore.getState().warmUp();
   }, [on]);
   useEffect(() => () => useVoiceStore.getState().stop(), []);
+}
+
+/** What is said for a note: its first sentence (two if the first is very short); answers get a little more. */
+export function spokenNote(text, kind) {
+  const sentences = String(text || '').replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+/g) || [String(text || '')];
+  const max = kind === 'answer' ? 220 : 150;
+  let out = sentences[0].trim();
+  const second = sentences[1]?.trim();
+  if (second && (kind === 'answer' || out.length < 60) && (out + ' ' + second).length <= max) out += ' ' + second;
+  if (out.length > max) out = out.slice(0, out.lastIndexOf(',', max) > 40 ? out.lastIndexOf(',', max) : max).trim() + '.';
+  return out;
 }
 
 /** The 🔊 switch. */

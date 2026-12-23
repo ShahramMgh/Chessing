@@ -14,6 +14,7 @@ const KEY = 'cm_voice_v2';
 export const VOICE_LANGS = ['en'];
 export const SPOKEN_KINDS = new Set(['move', 'plan', 'opening', 'answer']);
 export const VOICES = { af_heart: 'female', am_michael: 'male' };
+const SPEED = 1.15; // a little brisker than the default
 
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
@@ -141,7 +142,7 @@ export const useVoiceStore = create((set, get) => {
       const id = ++seq;
       jobs.set(id, noteId);
       if (!playing) set({ loadingId: noteId });
-      ensureWorker()?.postMessage({ type: 'speak', id, chunks: parts, voice: get().voice });
+      ensureWorker()?.postMessage({ type: 'speak', id, chunks: parts, voice: get().voice, speed: SPEED });
     },
 
     stop() {

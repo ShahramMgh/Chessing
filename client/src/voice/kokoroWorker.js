@@ -49,7 +49,7 @@ async function pump() {
       await load();
       for (let i = 0; i < job.chunks.length; i++) {
         if (cancelled.has(job.id)) break;
-        const audio = await tts.generate(job.chunks[i], { voice: job.voice });
+        const audio = await tts.generate(job.chunks[i], { voice: job.voice, speed: job.speed || 1 });
         if (cancelled.has(job.id)) break;
         const wav = audio.toWav();
         self.postMessage({ type: 'audio', id: job.id, index: i, last: i === job.chunks.length - 1, wav }, [wav]);
