@@ -26,6 +26,7 @@ import { useBoardStore } from '../store/boardStore.js';
 import { BOARD_STRINGS } from '../analysis/boardStrings.js';
 import { SHORTCUT_STRINGS } from '../analysis/shortcutStrings.js';
 import ShortcutHelp, { MOD, ALT, modKey, typing } from '../components/ShortcutHelp.jsx';
+import { useReviewVoice, VoiceToggle } from '../components/CoachVoice.jsx';
 
 // Move-by-move analysis board for a finished game (training or online).
 export default function AnalysisView({ kind, id }) {
@@ -148,6 +149,13 @@ export default function AnalysisView({ kind, id }) {
     navigate('/board');
   };
   const [layers, setLayers] = useReviewLayers();
+  useReviewVoice({
+    ply: a.ply,
+    move: m,
+    explanation: a.explanations[a.ply],
+    active: a.status === 'ready' && !a.variation && !a.retry,
+    qualityWord: m ? t.moveQuality[m.quality] || '' : '',
+  });
 
   // Keyboard shortcuts (? shows them all). The handler reads the latest
   // values through a ref, so it is attached once.
@@ -319,6 +327,9 @@ export default function AnalysisView({ kind, id }) {
           <button onClick={a.nextMistake} className="btn-ghost ms-2 py-2 text-xs">
             ❗ {t.analysis.nextMistake}
           </button>
+          <span className="ms-2 inline-flex">
+            <VoiceToggle />
+          </span>
           <button onClick={() => setShowKeys(true)} title={ks.button} aria-label={ks.button} className="btn-ghost ms-2 hidden py-2 text-xs md:inline-flex">
             ⌨️ ?
           </button>

@@ -1,134 +1,159 @@
 import { create } from 'zustand';
+import { speakable, chunks } from '../voice/speakable.js';
 
-// The coach's voice: notes read aloud by a natural neural voice from the
-// server (English only for now). Natural or nothing: if the voice service is
-// unavailable, the coach stays silent. There is no robotic browser fallback.
+// The coach's voice: notes read aloud by Kokoro, a natural neural voice that
+// runs in the player's own browser (free; English only for now). Natural or
+// nothing: if the voice cannot load or run here, the coach stays silent. There
+// is no robotic browser fallback.
 //
-// One <audio> element plays the notes one after another. Phones only allow
-// sound after a tap, so turning the voice on (a tap) unlocks it.
-const KEY = 'cm_voice_v1';
+// The voice is made sentence by sentence in a Web Worker, so the first
+// sentence plays while the next ones are still being made. One <audio> element
+// plays them in order. Phones only allow sound after a tap, so turning the
+// voice on (a tap) unlocks it.
+const KEY = 'cm_voice_v2';
 export const VOICE_LANGS = ['en'];
 export const SPOKEN_KINDS = new Set(['move', 'plan', 'opening', 'answer']);
+export const VOICES = { af_heart: 'female', am_michael: 'male' };
 
-const SILENCE =
-  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
+const supported =
+  typeof window !== 'undefined' && typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined' && typeof Audio !== 'undefined';
+
+function loadPrefs() {
+  try {
+    return { enabled: false, voice: 'af_heart', ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+  } catch {
+    return { enabled: false, voice: 'af_heart' };
+  }
+}
+
+let worker = null;
 let audio = null;
-const urls = new Map(); // text -> object URL (replays cost nothing)
-let queue = []; // [{ id, text }]
-let busy = false;
+let seq = 0;
+const jobs = new Map(); // job id -> note id (jobs still wanted)
+const playlist = []; // [{ job, noteId, url }]
+let playing = false;
 
-function el() {
-  if (!audio && typeof Audio !== 'undefined') {
-    audio = new Audio();
-    audio.preload = 'auto';
-  }
-  return audio;
-}
-
-async function fetchAudio(text, lang) {
-  if (urls.has(text)) return urls.get(text);
-  const r = await fetch('/api/tts', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, lang }),
-  });
-  if (!r.ok) throw new Error(`tts ${r.status}`);
-  const url = URL.createObjectURL(await r.blob());
-  urls.set(text, url);
-  if (urls.size > 60) {
-    const [old, u] = urls.entries().next().value;
-    URL.revokeObjectURL(u);
-    urls.delete(old);
-  }
-  return url;
-}
-
-export const useVoiceStore = create((set, get) => ({
-  enabled: (() => {
+export const useVoiceStore = create((set, get) => {
+  const savePrefs = () => {
+    const { enabled, voice } = get();
     try {
-      return localStorage.getItem(KEY) === 'on';
-    } catch {
-      return false;
-    }
-  })(),
-  available: false, // the server has a voice
-  speakingId: null,
-  loadingId: null,
-  failed: false,
-
-  async check() {
-    try {
-      const r = await fetch('/api/tts/status');
-      const j = await r.json();
-      set({ available: !!j.enabled });
-    } catch {
-      set({ available: false });
-    }
-  },
-
-  setEnabled(on) {
-    try {
-      localStorage.setItem(KEY, on ? 'on' : 'off');
+      localStorage.setItem(KEY, JSON.stringify({ enabled, voice }));
     } catch {
       /* ignore */
     }
-    set({ enabled: on, failed: false });
-    if (on) {
-      // Called from a tap: unlock audio for phones.
-      const a = el();
-      if (a) {
+  };
+
+  const ensureWorker = () => {
+    if (worker || !supported) return worker;
+    worker = new Worker(new URL('../voice/kokoroWorker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'progress') set({ model: 'loading', pct: m.pct });
+      else if (m.type === 'ready') set({ model: 'ready', pct: 100 });
+      else if (m.type === 'error') {
+        console.warn('[voice] unavailable:', m.message);
+        // Natural or nothing: go quiet.
+        get().stop();
+        set({ model: 'error' });
+      } else if (m.type === 'audio') {
+        if (!jobs.has(m.id)) return;
+        const url = URL.createObjectURL(new Blob([m.wav], { type: 'audio/wav' }));
+        playlist.push({ job: m.id, noteId: jobs.get(m.id), url, last: m.last });
+        playNext();
+      } else if (m.type === 'done') {
+        if (!playlist.some((p) => p.job === m.id) && !playing && get().loadingId === jobs.get(m.id)) set({ loadingId: null });
+      }
+    };
+    worker.onerror = () => {
+      get().stop();
+      set({ model: 'error' });
+    };
+    return worker;
+  };
+
+  const el = () => {
+    if (!audio) audio = new Audio();
+    return audio;
+  };
+
+  const playNext = () => {
+    if (playing) return;
+    const item = playlist.shift();
+    if (!item) return;
+    playing = true;
+    const a = el();
+    a.src = item.url;
+    a.onended = () => {
+      URL.revokeObjectURL(item.url);
+      playing = false;
+      if (item.last) jobs.delete(item.job);
+      set({ speakingId: playlist[0]?.noteId ?? (jobs.size ? get().speakingId : null) });
+      if (!playlist.length && !jobs.size) set({ speakingId: null, loadingId: null });
+      playNext();
+    };
+    set({ speakingId: item.noteId, loadingId: null });
+    a.play().catch(() => {
+      playing = false;
+      set({ speakingId: null });
+    });
+  };
+
+  return {
+    ...loadPrefs(),
+    supported,
+    model: 'idle', // 'idle' | 'loading' | 'ready' | 'error'
+    pct: 0,
+    speakingId: null,
+    loadingId: null,
+
+    setEnabled(on) {
+      set({ enabled: on });
+      savePrefs();
+      if (on) {
+        // Called from a tap: unlock sound on phones, start loading the voice.
+        const a = el();
         a.src = SILENCE;
         a.play().catch(() => {});
+        if (get().model === 'error') set({ model: 'idle' });
+        ensureWorker()?.postMessage({ type: 'load' });
+      } else get().stop();
+    },
+
+    setVoice(voice) {
+      if (!VOICES[voice]) return;
+      set({ voice });
+      savePrefs();
+    },
+
+    /** Start downloading the voice early (when it is on). */
+    warmUp() {
+      if (get().enabled && get().model === 'idle') ensureWorker()?.postMessage({ type: 'load' });
+    },
+
+    /** Read a text. `now` interrupts whatever is playing (a tap on ▶). */
+    speak(noteId, text, lang, { now = false } = {}) {
+      if (!supported || !VOICE_LANGS.includes(lang) || get().model === 'error') return;
+      const parts = chunks(speakable(text));
+      if (!parts.length) return;
+      if (now) get().stop();
+      const id = ++seq;
+      jobs.set(id, noteId);
+      if (!playing) set({ loadingId: noteId });
+      ensureWorker()?.postMessage({ type: 'speak', id, chunks: parts, voice: get().voice });
+    },
+
+    stop() {
+      jobs.clear();
+      for (const p of playlist.splice(0)) URL.revokeObjectURL(p.url);
+      worker?.postMessage({ type: 'cancel', id: '*' });
+      if (audio) {
+        audio.onended = null;
+        audio.pause();
       }
-    } else get().stop();
-  },
-
-  /** Queue a note to be read. `now` interrupts whatever is playing (a tap on ▶). */
-  speak(id, text, lang, { now = false } = {}) {
-    if (!text?.trim() || !VOICE_LANGS.includes(lang)) return;
-    if (now) {
-      get().stop();
-    }
-    queue.push({ id, text, lang });
-    get()._next();
-  },
-
-  stop() {
-    queue = [];
-    const a = el();
-    if (a) {
-      a.onended = null;
-      a.pause();
-    }
-    busy = false;
-    set({ speakingId: null, loadingId: null });
-  },
-
-  async _next() {
-    if (busy) return;
-    const item = queue.shift();
-    if (!item) return;
-    busy = true;
-    set({ loadingId: item.id });
-    try {
-      const url = await fetchAudio(item.text, item.lang);
-      if (get().loadingId !== item.id) return; // stopped meanwhile
-      const a = el();
-      a.src = url;
-      a.onended = () => {
-        busy = false;
-        set({ speakingId: null });
-        get()._next();
-      };
-      set({ loadingId: null, speakingId: item.id, failed: false });
-      await a.play();
-    } catch {
-      // Natural or nothing: stay silent on any failure.
-      busy = false;
-      set({ loadingId: null, speakingId: null, failed: true });
-      queue = [];
-    }
-  },
-}));
+      playing = false;
+      set({ speakingId: null, loadingId: null });
+    },
+  };
+});

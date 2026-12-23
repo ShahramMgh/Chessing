@@ -13,7 +13,6 @@ import { mountPuzzleRoutes } from './puzzles.js';
 import { mountProfileRoutes } from './profile.js';
 import { mountClassicsRoutes } from './classics.js';
 import { coachQuota, recordCoachCall, COACH_HOURLY_LIMIT, COACH_DAILY_LIMIT } from './quota.js';
-import { mountTtsRoutes } from './tts.js';
 
 const PORT = process.env.PORT || 3001;
 const provider = getCoachProvider();
@@ -33,7 +32,6 @@ app.use((req, res, next) => {
 });
 
 mountAuthRoutes(app);
-mountTtsRoutes(app);
 mountGameRoutes(app);
 mountPuzzleRoutes(app);
 mountProfileRoutes(app);

@@ -20,6 +20,9 @@ export default defineConfig({
       },
     },
   },
+  // The voice worker (Kokoro) imports its model code lazily, so it is built as
+  // an ES module worker.
+  worker: { format: 'es' },
   // The Stockfish worker lives in public/ and is loaded by URL, so it does not
   // go through the bundler. Nothing special needed here for it.
 });

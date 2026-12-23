@@ -6,6 +6,7 @@ import { sfx } from '../lib/sound.js';
 import { confetti } from '../lib/confetti.js';
 import ChessBoardView from '../components/ui/ChessBoardView.jsx';
 import Toggle from '../components/ui/Toggle.jsx';
+import { VoiceSettings } from '../components/CoachVoice.jsx';
 import { DepthSwitch } from '../components/SettingsMenu.jsx';
 import { LEVEL_KEYS, levelParams, setEngineLevel, useEngineLevel } from '../analysis/engineLevels.js';
 
@@ -206,6 +207,7 @@ export default function Settings() {
               <Toggle label={s.animations} hint={s.animationsHint} on={p.animations} onChange={(v) => p.set({ animations: v })} />
               <Toggle label={s.coords} on={p.coords} onChange={(v) => p.set({ coords: v })} />
               <Toggle label={s.premove} hint={s.premoveHint} on={p.premove} onChange={(v) => p.set({ premove: v })} />
+              <VoiceSettings />
               <label className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-slate-200">{s.speed}</span>
                 <input

@@ -7,7 +7,7 @@ import { useAuthStore } from '../store/authStore.js';
 import { DepthSwitch } from './SettingsMenu.jsx';
 import LinePreview from './LinePreview.jsx';
 import { BidiContent, dirOf } from './ui/AiText.jsx';
-import { VoiceToggle, NotePlay } from './CoachVoice.jsx';
+import { VoiceToggle, NotePlay, VoiceSettings } from './CoachVoice.jsx';
 
 // Master Kian's notebook: every comment of the game, in order. Stockfish makes
 // the judgments (move quality, best moves, book checks); the notes explain them.
@@ -130,6 +130,9 @@ export function CoachSettings() {
       >
         {moveFeedback ? '💬' : '🔕'} {t.moveFeedback}
       </button>
+      <div className="basis-full">
+        <VoiceSettings />
+      </div>
     </div>
   );
 }
