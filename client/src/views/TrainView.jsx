@@ -9,6 +9,7 @@ import { useI18n } from '../lib/useI18n.js';
 import Board from '../components/Board.jsx';
 import EvalBar from '../components/EvalBar.jsx';
 import MoveToasts from '../components/MoveToasts.jsx';
+import { useCoachVoice } from '../components/CoachVoice.jsx';
 import CoachPanel, { CoachSettings } from '../components/CoachPanel.jsx';
 import ControlPanel, { GameCard } from '../components/ControlPanel.jsx';
 import StatusBar from '../components/StatusBar.jsx';
@@ -27,6 +28,7 @@ import { starsForWin, MAX_STARS } from '../bots/botRecord.js';
 // Training with the professor: play Stockfish (free game or opening lesson)
 // with live coaching. The game keeps running if you visit another screen.
 export default function TrainView() {
+  useCoachVoice(); // reads new coach notes aloud when the voice is on (English)
   const status = useGameStore((s) => s.status);
   const hasMoves = useGameStore((s) => s.history.length > 0);
   const initEngine = useGameStore((s) => s.initEngine);

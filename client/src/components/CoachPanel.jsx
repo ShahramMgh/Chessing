@@ -7,6 +7,7 @@ import { useAuthStore } from '../store/authStore.js';
 import { DepthSwitch } from './SettingsMenu.jsx';
 import LinePreview from './LinePreview.jsx';
 import { BidiContent, dirOf } from './ui/AiText.jsx';
+import { VoiceToggle, NotePlay } from './CoachVoice.jsx';
 
 // Master Kian's notebook: every comment of the game, in order. Stockfish makes
 // the judgments (move quality, best moves, book checks); the notes explain them.
@@ -63,6 +64,7 @@ export default function CoachPanel({ variant = 'panel' }) {
         >
           {moveFeedback ? '💬' : '🔕'} {t.moveFeedback}
         </button>
+        <VoiceToggle compact />
       </div>
 
       {/* notebook */}
@@ -95,7 +97,16 @@ export default function CoachPanel({ variant = 'panel' }) {
       {/* on-demand questions */}
       {started && mode !== 'silent' && (
         <div className={tab ? 'shrink-0 border-t border-white/5 p-2' : 'mt-3'}>
-          <AskCoach />
+          {tab ? (
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <AskCoach />
+              </div>
+              <VoiceToggle compact />
+            </div>
+          ) : (
+            <AskCoach />
+          )}
         </div>
       )}
     </div>
@@ -165,6 +176,7 @@ function Note({ note, t, canShow, shown, onToggleArrows, orientation }) {
             {q.emoji} {t.moveQuality[note.quality]}
           </span>
         )}
+        <NotePlay note={note} />
       </div>
       {note.error ? (
         <p className="mt-1 text-sm text-red-300">{note.error}</p>
